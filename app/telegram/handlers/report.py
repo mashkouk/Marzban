@@ -41,23 +41,23 @@ def report_new_user(
     text = '''\
 🆕 <b>#Created</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{username}</code>
-<b>Traffic Limit :</b> <code>{data_limit}</code>
-<b>Expire Date :</b> <code>{expire_date}</code>
-<b>Proxies :</b> <code>{proxies}</code>
-<b>Data Limit Reset Strategy :</b> <code>{data_limit_reset_strategy}</code>
-<b>Has Next Plan :</b> <code>{next_plan}</code>
+<b>نام کاربری :</b> <code>{username}</code>
+<b>سقف حجم :</b> <code>{data_limit}</code>
+<b>تاریخ انقضا :</b> <code>{expire_date}</code>
+<b>پروکسی‌ها :</b> <code>{proxies}</code>
+<b>استراتژی بازنشانی حجم :</b> <code>{data_limit_reset_strategy}</code>
+<b>پلن بعدی :</b> <code>{next_plan}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>Belongs To :</b> <code>{belong_to}</code>
-<b>By :</b> <b>#{by}</b>'''.format(
+<b>متعلق به :</b> <code>{belong_to}</code>
+<b>توسط :</b> <b>#{by}</b>'''.format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username),
-        data_limit=readable_size(data_limit) if data_limit else "Unlimited",
-        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never",
+        data_limit=readable_size(data_limit) if data_limit else "نامحدود",
+        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "هرگز",
         proxies="" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies]),
         data_limit_reset_strategy=escape_html(data_limit_reset_strategy),
-        next_plan="True" if has_next_plan else "False",
+        next_plan="دارد" if has_next_plan else "ندارد",
     )
 
     return report(
@@ -84,24 +84,24 @@ def report_user_modification(
     text = '''\
 ✏️ <b>#Modified</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{username}</code>
-<b>Traffic Limit :</b> <code>{data_limit}</code>
-<b>Expire Date :</b> <code>{expire_date}</code>
-<b>Protocols :</b> <code>{protocols}</code>
-<b>Data Limit Reset Strategy :</b> <code>{data_limit_reset_strategy}</code>
-<b>Has Next Plan :</b> <code>{next_plan}</code>
+<b>نام کاربری :</b> <code>{username}</code>
+<b>سقف حجم :</b> <code>{data_limit}</code>
+<b>تاریخ انقضا :</b> <code>{expire_date}</code>
+<b>پروتکل‌ها :</b> <code>{protocols}</code>
+<b>استراتژی بازنشانی حجم :</b> <code>{data_limit_reset_strategy}</code>
+<b>پلن بعدی :</b> <code>{next_plan}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>Belongs To :</b> <code>{belong_to}</code>
-<b>By :</b> <b>#{by}</b>\
+<b>متعلق به :</b> <code>{belong_to}</code>
+<b>توسط :</b> <b>#{by}</b>\
     '''.format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username),
-        data_limit=readable_size(data_limit) if data_limit else "Unlimited",
-        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never",
+        data_limit=readable_size(data_limit) if data_limit else "نامحدود",
+        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "هرگز",
         protocols=', '.join([p for p in proxies]),
         data_limit_reset_strategy=escape_html(data_limit_reset_strategy),
-        next_plan="True" if has_next_plan else "False",
+        next_plan="دارد" if has_next_plan else "ندارد",
     )
 
     return report(
@@ -114,10 +114,10 @@ def report_user_deletion(username: str, by: str, admin: Admin = None):
     text = '''\
 🗑 <b>#Deleted</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>Belongs To :</b> <code>{belong_to}</code>
-<b>By</b> : <b>#{by}</b>\
+<b>متعلق به :</b> <code>{belong_to}</code>
+<b>توسط</b> : <b>#{by}</b>\
     '''.format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
@@ -136,8 +136,8 @@ def report_status_change(username: str, status: str, admin: Admin = None):
     text = '''\
 {status}
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
-<b>Belongs To :</b> <code>{belong_to}</code>\
+<b>نام کاربری</b> : <code>{username}</code>
+<b>متعلق به :</b> <code>{belong_to}</code>\
     '''.format(
         belong_to=escape_html(admin.username) if admin else None,
         username=escape_html(username),
@@ -150,10 +150,10 @@ def report_user_usage_reset(username: str, by: str, admin: Admin = None):
     text = """  
 🔁 <b>#Reset</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>Belongs To :</b> <code>{belong_to}</code>
-<b>By</b> : <b>#{by}</b>\
+<b>متعلق به :</b> <code>{belong_to}</code>
+<b>توسط</b> : <b>#{by}</b>\
     """.format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
@@ -165,14 +165,14 @@ def report_user_data_reset_by_next(user: User, admin: Admin = None):
     text = """  
 🔁 <b>#AutoReset</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{username}</code>
-<b>Traffic Limit :</b> <code>{data_limit}</code>
-<b>Expire Date :</b> <code>{expire_date}</code>
+<b>نام کاربری :</b> <code>{username}</code>
+<b>سقف حجم :</b> <code>{data_limit}</code>
+<b>تاریخ انقضا :</b> <code>{expire_date}</code>
 ➖➖➖➖➖➖➖➖➖
     """.format(
         username=escape_html(user.username),
-        data_limit=readable_size(user.data_limit) if user.data_limit else "Unlimited",
-        expire_date=datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "Never",
+        data_limit=readable_size(user.data_limit) if user.data_limit else "نامحدود",
+        expire_date=datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "هرگز",
     )
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
@@ -181,10 +181,10 @@ def report_user_subscription_revoked(username: str, by: str, admin: Admin = None
     text = """  
 🔁 <b>#Revoked</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>Belongs To :</b> <code>{belong_to}</code>
-<b>By</b> : <b>#{by}</b>\
+<b>متعلق به :</b> <code>{belong_to}</code>
+<b>توسط</b> : <b>#{by}</b>\
     """.format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
@@ -197,11 +197,11 @@ def report_login(username: str, password: str, client_ip: str, status: str):
     text = """  
 🔐 <b>#Login</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
-<b>Password</b> : <code>{password}</code>
-<b>Client ip </b>: <code>{client_ip}</code>
+<b>نام کاربری</b> : <code>{username}</code>
+<b>رمز عبور</b> : <code>{password}</code>
+<b>IP کلاینت </b>: <code>{client_ip}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>login status </b>: <code>{status}</code>  
+<b>وضعیت ورود </b>: <code>{status}</code>  
     """.format(
         username=escape_html(username),
         password=escape_html(password),

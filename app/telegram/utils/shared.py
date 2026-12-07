@@ -15,6 +15,14 @@ statuses = {
     UserStatus.on_hold: "🔌",
 }
 
+status_names = {
+    UserStatus.active: "فعال",
+    UserStatus.expired: "منقضی",
+    UserStatus.limited: "محدود",
+    UserStatus.disabled: "غیرفعال",
+    UserStatus.on_hold: "در انتظار",
+}
+
 
 def time_to_string(time: dt):
     now = dt.now()
@@ -24,60 +32,60 @@ def time_to_string(time: dt):
         hours, remainder = divmod(delta.seconds, 3600)
         minutes, _ = divmod(remainder, 60)
         if days > 0:
-            return f"about <code>{days}</code> days ago"
+            return f"حدود <code>{days}</code> روز پیش"
         elif hours > 0:
-            return f"about <code>{hours}</code> hours ago"
+            return f"حدود <code>{hours}</code> ساعت پیش"
         elif minutes > 0:
-            return f"about <code>{minutes}</code> minutes ago"
+            return f"حدود <code>{minutes}</code> دقیقه پیش"
         else:
-            return "just now"
+            return "همین حالا"
     else:
         delta = time - now
         days = delta.days
         hours, remainder = divmod(delta.seconds, 3600)
         minutes, _ = divmod(remainder, 60)
         if days > 0:
-            return f"in about <code>{days}</code> days"
+            return f"حدود <code>{days}</code> روز دیگر"
         elif hours > 0:
-            return f"in about <code>{hours}</code> hours"
+            return f"حدود <code>{hours}</code> ساعت دیگر"
         elif minutes > 0:
-            return f"in about <code>{minutes}</code> minutes"
+            return f"حدود <code>{minutes}</code> دقیقه دیگر"
         else:
-            return "very soon"
+            return "خیلی زود"
 
 
 def get_user_info_text(db_user: User) -> str:
     user: UserResponse = UserResponse.model_validate(db_user)
-    data_limit = readable_size(user.data_limit) if user.data_limit else "Unlimited"
+    data_limit = readable_size(user.data_limit) if user.data_limit else "نامحدود"
     used_traffic = readable_size(user.used_traffic) if user.used_traffic else "-"
     data_left = readable_size(user.data_limit - user.used_traffic) if user.data_limit else "-"
     on_hold_timeout = user.on_hold_timeout.strftime("%Y-%m-%d") if user.on_hold_timeout else "-"
     on_hold_duration = user.on_hold_expire_duration // (24*60*60) if user.on_hold_expire_duration else None
-    expiry_date = dt.fromtimestamp(user.expire).date() if user.expire else "Never"
+    expiry_date = dt.fromtimestamp(user.expire).date() if user.expire else "هرگز"
     time_left = time_to_string(dt.fromtimestamp(user.expire)) if user.expire else "-"
     online_at = time_to_string(user.online_at) if user.online_at else "-"
     sub_updated_at = time_to_string(user.sub_updated_at) if user.sub_updated_at else "-"
     if user.status == UserStatus.on_hold:
-        expiry_text = f"⏰ <b>On Hold Duration:</b> <code>{on_hold_duration} days</code> (auto start at <code>{
+        expiry_text = f"⏰ <b>مدت حالت در انتظار:</b> <code>{on_hold_duration} روز</code> (شروع خودکار در <code>{
             on_hold_timeout}</code>)"
     else:
-        expiry_text = f"📅 <b>Expiry Date:</b> <code>{expiry_date}</code> ({time_left})"
+        expiry_text = f"📅 <b>تاریخ انقضا:</b> <code>{expiry_date}</code> ({time_left})"
     return f"""\
-{statuses[user.status]} <b>Status:</b> <code>{user.status.title()}</code>
+{statuses[user.status]} <b>وضعیت:</b> <code>{status_names[user.status]}</code>
 
-🔤 <b>Username:</b> <code>{user.username}</code>
+🔤 <b>نام کاربری:</b> <code>{user.username}</code>
 
-🔋 <b>Data limit:</b> <code>{data_limit}</code>
-📶 <b>Data Used:</b> <code>{used_traffic}</code> (<code>{data_left}</code> left)
+🔋 <b>سقف حجم:</b> <code>{data_limit}</code>
+📶 <b>حجم مصرف‌شده:</b> <code>{used_traffic}</code> (<code>{data_left}</code> باقی‌مانده)
 {expiry_text}
 
-🔌 <b>Online at:</b> {online_at}
-🔄 <b>Subscription updated at:</b> {sub_updated_at}
-📱 <b>Subscription last agent:</b> <blockquote>{user.sub_last_user_agent or "-"}</blockquote>
+🔌 <b>آخرین اتصال:</b> {online_at}
+🔄 <b>آخرین به‌روزرسانی اشتراک:</b> {sub_updated_at}
+📱 <b>آخرین کلاینت اشتراک:</b> <blockquote>{user.sub_last_user_agent or "-"}</blockquote>
 
-📝 <b>Note:</b> <blockquote expandable>{user.note or "empty"}</blockquote>
-👨‍💻 <b>Admin:</b> <code>{db_user.admin.username if db_user.admin else "-"}</code>
-🚀 <b><a href="{user.subscription_url}">Subscription</a>:</b> <code>{user.subscription_url}</code>"""
+📝 <b>یادداشت:</b> <blockquote expandable>{user.note or "خالی"}</blockquote>
+👨‍💻 <b>ادمین:</b> <code>{db_user.admin.username if db_user.admin else "-"}</code>
+🚀 <b><a href="{user.subscription_url}">اشتراک</a>:</b> <code>{user.subscription_url}</code>"""
 
 
 def get_template_info_text(template: UserTemplate):
@@ -85,17 +93,17 @@ def get_template_info_text(template: UserTemplate):
     for p, inbounds in template.inbounds.items():
         protocols += f"\n├─ <b>{p.upper()}</b>\n"
         protocols += "├───" + ", ".join([f"<code>{i}</code>" for i in inbounds])
-    data_limit = readable_size(template.data_limit) if template.data_limit else "Unlimited"
+    data_limit = readable_size(template.data_limit) if template.data_limit else "نامحدود"
     expire = ((dt.now() + relativedelta(seconds=template.expire_duration))
-              .strftime("%Y-%m-%d")) if template.expire_duration else "Never"
+              .strftime("%Y-%m-%d")) if template.expire_duration else "هرگز"
     text = f"""
-📊 Template Info:
-ID: <b>{template.id}</b>
-Data Limit: <b>{data_limit}</b>
-Expire Date: <b>{expire}</b>
-Username Prefix: <b>{template.username_prefix if template.username_prefix else "-"}</b>
-Username Suffix: <b>{template.username_suffix if template.username_suffix else "-"}</b>
-Protocols: {protocols}"""
+📊 اطلاعات قالب:
+شناسه: <b>{template.id}</b>
+سقف حجم: <b>{data_limit}</b>
+تاریخ انقضا: <b>{expire}</b>
+پیشوند نام کاربری: <b>{template.username_prefix if template.username_prefix else "-"}</b>
+پسوند نام کاربری: <b>{template.username_suffix if template.username_suffix else "-"}</b>
+پروتکل‌ها: {protocols}"""
     return text
 
 

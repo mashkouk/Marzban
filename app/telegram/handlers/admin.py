@@ -12,6 +12,7 @@ import sqlalchemy
 from dateutil.relativedelta import relativedelta
 from telebot import types
 from telebot.apihelper import ApiTelegramException
+from telebot.formatting import escape_html
 from telebot.util import extract_arguments, user_link
 
 from app import xray
@@ -30,6 +31,7 @@ from app.telegram.utils.custom_filters import cb_query_equals, cb_query_startswi
 from app.telegram.utils.keyboard import BotKeyboard
 from app.telegram.utils.shared import (
     get_number_at_end,
+    status_names,
     get_template_info_text,
     get_user_info_text,
     statuses,
@@ -51,24 +53,24 @@ def get_system_info():
         active_users = crud.get_users_count(db, UserStatus.active)
         onhold_users = crud.get_users_count(db, UserStatus.on_hold)
     return """\
-🎛 *CPU Cores*: `{cpu_cores}`
-🖥 *CPU Usage*: `{cpu_percent}%`
+🎛 <b>هسته‌های CPU</b>: <code>{cpu_cores}</code>
+🖥 <b>مصرف CPU</b>: <code>{cpu_percent}%</code>
 ➖➖➖➖➖➖➖
-📊 *Total Memory*: `{total_memory}`
-📈 *In Use Memory*: `{used_memory}`
-📉 *Free Memory*: `{free_memory}`
+📊 <b>کل حافظه</b>: <code>{total_memory}</code>
+📈 <b>حافظه مصرف‌شده</b>: <code>{used_memory}</code>
+📉 <b>حافظه آزاد</b>: <code>{free_memory}</code>
 ➖➖➖➖➖➖➖
-⬇️ *Download Usage*: `{down_bandwidth}`
-⬆️ *Upload Usage*: `{up_bandwidth}`
-↕️ *Total Usage*: `{total_bandwidth}`
+⬇️ <b>ترافیک دانلود</b>: <code>{down_bandwidth}</code>
+⬆️ <b>ترافیک آپلود</b>: <code>{up_bandwidth}</code>
+↕️ <b>کل ترافیک</b>: <code>{total_bandwidth}</code>
 ➖➖➖➖➖➖➖
-👥 *Total Users*: `{total_users}`
-🟢 *Active Users*: `{active_users}`
-🟣 *OnHold Users*: `{onhold_users}`
-🔴 *Deactivate Users*: `{deactivate_users}`
+👥 <b>کل کاربران</b>: <code>{total_users}</code>
+🟢 <b>کاربران فعال</b>: <code>{active_users}</code>
+🟣 <b>در انتظار</b>: <code>{onhold_users}</code>
+🔴 <b>غیرفعال/منقضی</b>: <code>{deactivate_users}</code>
 ➖➖➖➖➖➖➖
-⏫ *Upload Speed*: `{up_speed}/s`
-⏬ *Download Speed*: `{down_speed}/s`
+⏫ <b>سرعت آپلود</b>: <code>{up_speed}/s</code>
+⏬ <b>سرعت دانلود</b>: <code>{down_speed}/s</code>
 """.format(
         cpu_cores=cpu.cores,
         cpu_percent=cpu.percent,
@@ -109,10 +111,10 @@ def help_command(message: types.Message):
     cleanup_messages(message.chat.id)
     bot.clear_step_handler_by_chat_id(message.chat.id)
     return bot.reply_to(message, """
-{user_link} Welcome to Marzban Telegram-Bot Admin Panel.
-Here you can manage your users and proxies.
-To get started, use the buttons below.
-Also, You can get and modify users by /user command.
+{user_link} به پنل مدیریت ربات تلگرام مرزبان خوش آمدید.
+از اینجا می‌توانید کاربران و پروکسی‌ها را مدیریت کنید.
+برای شروع از دکمه‌های زیر استفاده کنید.
+همچنین با دستورهای /user و /search می‌توانید کاربران را ببینید و جستجو کنید.
 """.format(
         user_link=user_link(message.from_user)
     ), parse_mode="html", reply_markup=BotKeyboard.main_menu())
@@ -124,7 +126,7 @@ def system_command(call: types.CallbackQuery):
         get_system_info(),
         call.message.chat.id,
         call.message.message_id,
-        parse_mode="MarkdownV2",
+        parse_mode="HTML",
         reply_markup=BotKeyboard.main_menu()
     )
 
@@ -132,7 +134,7 @@ def system_command(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_equals('restart'), is_admin=True)
 def restart_command(call: types.CallbackQuery):
     bot.edit_message_text(
-        '⚠️ Are you sure? This will restart Xray core.',
+        '⚠️ مطمئن هستید؟ این کار هسته Xray را ری‌استارت می‌کند.',
         call.message.chat.id,
         call.message.message_id,
         reply_markup=BotKeyboard.confirm_action(action='restart')
@@ -143,7 +145,7 @@ def restart_command(call: types.CallbackQuery):
 def delete_user_command(call: types.CallbackQuery):
     username = call.data.split(':')[1]
     bot.edit_message_text(
-        f'⚠️ Are you sure? This will delete user `{username}`.',
+        f'⚠️ مطمئن هستید؟ کاربر `{username}` حذف می‌شود.',
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -156,7 +158,7 @@ def delete_user_command(call: types.CallbackQuery):
 def suspend_user_command(call: types.CallbackQuery):
     username = call.data.split(":")[1]
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will suspend user `{username}`.",
+        f"⚠️ مطمئن هستید؟ کاربر `{username}` غیرفعال می‌شود.",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -169,7 +171,7 @@ def suspend_user_command(call: types.CallbackQuery):
 def activate_user_command(call: types.CallbackQuery):
     username = call.data.split(":")[1]
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will activate user `{username}`.",
+        f"⚠️ مطمئن هستید؟ کاربر `{username}` فعال می‌شود.",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -182,7 +184,7 @@ def activate_user_command(call: types.CallbackQuery):
 def reset_usage_user_command(call: types.CallbackQuery):
     username = call.data.split(":")[1]
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will Reset Usage of user `{username}`.",
+        f"⚠️ مطمئن هستید؟ مصرف کاربر `{username}` صفر می‌شود.",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -201,12 +203,12 @@ def edit_all_command(call: types.CallbackQuery):
         limited_users = crud.get_users_count(db, UserStatus.limited)
         onhold_users = crud.get_users_count(db, UserStatus.on_hold)
         text = f"""
-👥 *Total Users*: `{total_users}`
-✅ *Active Users*: `{active_users}`
-❌ *Disabled Users*: `{disabled_users}`
-🕰 *Expired Users*: `{expired_users}`
-🪫 *Limited Users*: `{limited_users}`
-🔌 *OnHold Users*: `{onhold_users}`"""
+👥 *کل کاربران*: `{total_users}`
+✅ *کاربران فعال*: `{active_users}`
+❌ *کاربران غیرفعال*: `{disabled_users}`
+🕰 *کاربران منقضی*: `{expired_users}`
+🪫 *کاربران محدود*: `{limited_users}`
+🔌 *کاربران در انتظار*: `{onhold_users}`"""
     return bot.edit_message_text(
         text,
         call.message.chat.id,
@@ -219,7 +221,7 @@ def edit_all_command(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_equals('delete_expired'), is_admin=True)
 def delete_expired_command(call: types.CallbackQuery):
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will *DELETE All Expired Users*‼️",
+        f"⚠️ مطمئن هستید؟ این کار *همه کاربران منقضی* را حذف می‌کند‼️",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -229,7 +231,7 @@ def delete_expired_command(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_equals('delete_limited'), is_admin=True)
 def delete_limited_command(call: types.CallbackQuery):
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will *DELETE All Limited Users*‼️",
+        f"⚠️ مطمئن هستید؟ این کار *همه کاربران محدود* را حذف می‌کند‼️",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -239,7 +241,7 @@ def delete_limited_command(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_equals('add_data'), is_admin=True)
 def add_data_command(call: types.CallbackQuery):
     msg = bot.edit_message_text(
-        f"🔋 Enter Data Limit to increase or decrease (GB):",
+        f"🔋 تغییر سقف حجم را وارد کنید (گیگابایت؛ مثبت یا منفی):",
         call.message.chat.id,
         call.message.message_id,
         reply_markup=BotKeyboard.inline_cancel_action())
@@ -254,14 +256,14 @@ def add_data_step(message):
         if not data_limit:
             raise ValueError
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Data limit must be a number and not zero.')
+        wait_msg = bot.send_message(message.chat.id, '❌ مقدار حجم باید عدد باشد و صفر نباشد.')
         schedule_delete_message(message.chat.id, wait_msg.message_id)
         return bot.register_next_step_handler(wait_msg, add_data_step)
     schedule_delete_message(message.chat.id, message.message_id)
     msg = bot.send_message(
         message.chat.id,
-        f"⚠️ Are you sure? this will change Data limit of all users according to <b>"
-        f"{'+' if data_limit > 0 else '-'}{readable_size(abs(data_limit * 1024*1024*1024))}</b>",
+        f"⚠️ مطمئن هستید؟ سقف حجم همه کاربران به اندازه <b>"
+        f"{'+' if data_limit > 0 else '-'}{readable_size(abs(data_limit * 1024*1024*1024))}</b> تغییر می‌کند",
         parse_mode="html",
         reply_markup=BotKeyboard.confirm_action('add_data', data_limit))
     cleanup_messages(message.chat.id)
@@ -271,7 +273,7 @@ def add_data_step(message):
 @bot.callback_query_handler(cb_query_equals('add_time'), is_admin=True)
 def add_time_command(call: types.CallbackQuery):
     msg = bot.edit_message_text(
-        f"📅 Enter Days to increase or decrease expiry:",
+        f"📅 تغییر تاریخ انقضا را به روز وارد کنید (مثبت یا منفی):",
         call.message.chat.id,
         call.message.message_id,
         reply_markup=BotKeyboard.inline_cancel_action())
@@ -286,13 +288,13 @@ def add_time_step(message):
         if not days:
             raise ValueError
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Days must be as a number and not zero.')
+        wait_msg = bot.send_message(message.chat.id, '❌ تعداد روز باید عدد باشد و صفر نباشد.')
         schedule_delete_message(message.chat.id, wait_msg.message_id)
         return bot.register_next_step_handler(wait_msg, add_time_step)
     schedule_delete_message(message.chat.id, message.message_id)
     msg = bot.send_message(
         message.chat.id,
-        f"⚠️ Are you sure? this will change Expiry Time of all users according to <b>{days} Days</b>",
+        f"⚠️ مطمئن هستید؟ تاریخ انقضای همه کاربران <b>{days} روز</b> تغییر می‌کند",
         parse_mode="html",
         reply_markup=BotKeyboard.confirm_action('add_time', days))
     cleanup_messages(message.chat.id)
@@ -302,7 +304,7 @@ def add_time_step(message):
 @bot.callback_query_handler(cb_query_startswith("inbound"), is_admin=True)
 def inbound_command(call: types.CallbackQuery):
     bot.edit_message_text(
-        f"Select inbound to *{call.data[8:].title()}* from all users",
+        f"اینباند موردنظر برای *{'افزودن' if call.data[8:] == 'add' else 'حذف'}* روی همه کاربران را انتخاب کنید:",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -312,7 +314,7 @@ def inbound_command(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_startswith("confirm_inbound"), is_admin=True)
 def delete_expired_confirm_command(call: types.CallbackQuery):
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will *{call.data[16:].replace(':', ' ')} for All Users*‼️",
+        f"⚠️ مطمئن هستید؟ این کار *{'افزودن' if call.data[16:].startswith('add') else 'حذف'}* را برای همه کاربران انجام می‌دهد‼️",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -328,7 +330,7 @@ def edit_command(call: types.CallbackQuery):
         if not db_user:
             return bot.answer_callback_query(
                 call.id,
-                '❌ User not found.',
+                '❌ کاربر پیدا نشد.',
                 show_alert=True
             )
         user = UserResponse.model_validate(db_user)
@@ -348,7 +350,7 @@ def edit_command(call: types.CallbackQuery):
         f'{call.message.chat.id}:protocols',
         {protocol.value: inbounds for protocol, inbounds in db_user.inbounds.items()})
     bot.edit_message_text(
-        f"📝 Editing user `{username}`",
+        f"📝 در حال ویرایش کاربر `{username}`",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -368,7 +370,7 @@ def edit_command(call: types.CallbackQuery):
 def help_edit_command(call: types.CallbackQuery):
     bot.answer_callback_query(
         call.id,
-        text="Press the (✏️ Edit) button to edit",
+        text="برای ویرایش دکمه (✏️ ویرایش) را بزنید",
         show_alert=True
     )
 
@@ -380,7 +382,7 @@ def cancel_command(call: types.CallbackQuery):
         get_system_info(),
         call.message.chat.id,
         call.message.message_id,
-        parse_mode="MarkdownV2",
+        parse_mode="HTML",
         reply_markup=BotKeyboard.main_menu()
     )
 
@@ -394,7 +396,7 @@ def edit_user_command(call: types.CallbackQuery):
     if action == "data":
         msg = bot.send_message(
             call.message.chat.id,
-            '📶 Enter Data Limit (GB):\n⚠️ Send 0 for unlimited.',
+            '📶 سقف حجم (گیگابایت):\n⚠️ برای نامحدود عدد 0 را بفرستید.',
             reply_markup=BotKeyboard.inline_cancel_action(f'user:{username}')
         )
         mem_store.set(f"{call.message.chat.id}:edit_msg_text", call.message.text)
@@ -404,16 +406,16 @@ def edit_user_command(call: types.CallbackQuery):
         schedule_delete_message(call.message.chat.id, msg.message_id)
     elif action == "expire":
         text = """\
-📅 Enter expire date like below:
-`3d` for 3 days
-`2m` for 2 months
-or date as (YYYY-MM-DD)
-⚠️ Send 0 for never expire."""
+📅 تاریخ انقضا را به یکی از شکل‌های زیر وارد کنید:
+`3d` برای ۳ روز
+`2m` برای ۲ ماه
+یا تاریخ به شکل (YYYY-MM-DD)
+⚠️ برای بدون انقضا عدد 0 را بفرستید."""
         if isinstance(expire_date, int):
             text = """\
-📅 Enter on-hold expire duration like below:
-`3d` for 3 days
-`2m` for 2 months"""
+📅 مدت انقضای حالت در انتظار را به یکی از شکل‌های زیر وارد کنید:
+`3d` برای ۳ روز
+`2m` برای ۲ ماه"""
         msg = bot.send_message(
             call.message.chat.id,
             text,
@@ -426,11 +428,11 @@ or date as (YYYY-MM-DD)
         schedule_delete_message(call.message.chat.id, msg.message_id)
     elif action == 'expire_on_hold_timeout':
         text = """\
-📅 Enter Timeout for on hold
-`3d` for 3 days
-`2m` for 2 months
-or date as (YYYY-MM-DD)
-⚠️ Send 0 for never expire."""
+📅 تایم‌اوت حالت در انتظار را وارد کنید
+`3d` برای ۳ روز
+`2m` برای ۲ ماه
+یا تاریخ به شکل (YYYY-MM-DD)
+⚠️ برای بدون انقضا عدد 0 را بفرستید."""
         msg = bot.send_message(
             call.message.chat.id,
             text,
@@ -460,11 +462,11 @@ def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str)
         else:
             raise ValueError
         if expire_on_hold_timeout and expire_on_hold_timeout < today:
-            wait_msg = bot.send_message(message.chat.id, '❌ Expire date must be greater than today.')
+            wait_msg = bot.send_message(message.chat.id, '❌ تاریخ انقضا باید بعد از امروز باشد.')
             schedule_delete_message(message.chat.id, wait_msg.message_id)
             return bot.register_next_step_handler(wait_msg, edit_user_expire_on_hold_timeout_step, username=username)
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Date is not in any of valid formats.')
+        wait_msg = bot.send_message(message.chat.id, '❌ تاریخ در هیچ‌کدام از قالب‌های مجاز نیست.')
         schedule_delete_message(message.chat.id, wait_msg.message_id)
         return bot.register_next_step_handler(wait_msg, edit_user_expire_on_hold_timeout_step, username=username)
 
@@ -473,7 +475,7 @@ def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str)
     schedule_delete_message(message.chat.id, message.message_id)
     bot.send_message(
         message.chat.id,
-        f"📝 Editing user: <code>{username}</code>",
+        f"📝 در حال ویرایش کاربر: <code>{username}</code>",
         parse_mode="html",
         reply_markup=BotKeyboard.select_protocols(
             mem_store.get(f'{message.chat.id}:protocols'), "edit",
@@ -488,12 +490,12 @@ def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str)
 def edit_user_data_limit_step(message: types.Message, username: str):
     try:
         if float(message.text) < 0:
-            wait_msg = bot.send_message(message.chat.id, '❌ Data limit must be greater or equal to 0.')
+            wait_msg = bot.send_message(message.chat.id, '❌ سقف حجم باید بزرگ‌تر یا مساوی 0 باشد.')
             schedule_delete_message(message.chat.id, wait_msg.message_id)
             return bot.register_next_step_handler(wait_msg, edit_user_data_limit_step, username=username)
         data_limit = float(message.text) * 1024 * 1024 * 1024
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Data limit must be a number.')
+        wait_msg = bot.send_message(message.chat.id, '❌ سقف حجم باید عدد باشد.')
         schedule_delete_message(message.chat.id, wait_msg.message_id)
         return bot.register_next_step_handler(wait_msg, edit_user_data_limit_step, username=username)
     mem_store.set(f'{message.chat.id}:data_limit', data_limit)
@@ -502,7 +504,7 @@ def edit_user_data_limit_step(message: types.Message, username: str):
     mem_store.delete(f"{message.chat.id}:edit_msg_text")
     bot.send_message(
         message.chat.id,
-        text or f"📝 Editing user <code>{username}</code>",
+        text or f"📝 در حال ویرایش کاربر <code>{username}</code>",
         parse_mode="html",
         reply_markup=BotKeyboard.select_protocols(
             mem_store.get(f'{message.chat.id}:protocols'), "edit",
@@ -536,11 +538,11 @@ def edit_user_expire_step(message: types.Message, username: str):
         else:
             raise ValueError
         if expire_date and isinstance(expire_date, datetime) and expire_date < today:
-            wait_msg = bot.send_message(message.chat.id, '❌ Expire date must be greater than today.')
+            wait_msg = bot.send_message(message.chat.id, '❌ تاریخ انقضا باید بعد از امروز باشد.')
             schedule_delete_message(message.chat.id, wait_msg.message_id)
             return bot.register_next_step_handler(wait_msg, edit_user_expire_step, username=username)
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Date is not in any of valid formats.')
+        wait_msg = bot.send_message(message.chat.id, '❌ تاریخ در هیچ‌کدام از قالب‌های مجاز نیست.')
         schedule_delete_message(message.chat.id, wait_msg.message_id)
         return bot.register_next_step_handler(wait_msg, edit_user_expire_step, username=username)
 
@@ -550,7 +552,7 @@ def edit_user_expire_step(message: types.Message, username: str):
     mem_store.delete(f"{message.chat.id}:edit_msg_text")
     bot.send_message(
         message.chat.id,
-        text or f"📝 Editing user: <code>{username}</code>",
+        text or f"📝 در حال ویرایش کاربر: <code>{username}</code>",
         parse_mode="html",
         reply_markup=BotKeyboard.select_protocols(
             mem_store.get(f'{message.chat.id}:protocols'), "edit",
@@ -567,12 +569,12 @@ def users_command(call: types.CallbackQuery):
     with GetDB() as db:
         total_pages = math.ceil(crud.get_users_count(db) / 10)
         users = crud.get_users(db, offset=(page - 1) * 10, limit=10, sort=[crud.UsersSortingOptions["-created_at"]])
-        text = """👥 Users: (Page {page}/{total_pages})
-✅ Active
-❌ Disabled
-🕰 Expired
-🪫 Limited
-🔌 OnHold""".format(page=page, total_pages=total_pages)
+        text = """👥 کاربران: (صفحه {page}/{total_pages})
+✅ فعال
+❌ غیرفعال
+🕰 منقضی
+🪫 محدود
+🔌 در انتظار""".format(page=page, total_pages=total_pages)
 
     bot.edit_message_text(
         text,
@@ -590,12 +592,12 @@ def edit_note_command(call: types.CallbackQuery):
     with GetDB() as db:
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, '❌ User not found.', show_alert=True)
+            return bot.answer_callback_query(call.id, '❌ کاربر پیدا نشد.', show_alert=True)
     schedule_delete_message(call.message.chat.id, call.message.id)
     cleanup_messages(call.message.chat.id)
     msg = bot.send_message(
         call.message.chat.id,
-        f'<b>📝 Current Note:</b> <code>{db_user.note}</code>\n\nSend new Note for <code>{username}</code>',
+        f'<b>📝 یادداشت فعلی:</b> <code>{db_user.note}</code>\n\nیادداشت جدید را برای <code>{username}</code> بفرستید',
         parse_mode="HTML",
         reply_markup=BotKeyboard.inline_cancel_action(f'user:{username}'))
     mem_store.set(f'{call.message.chat.id}:username', username)
@@ -606,7 +608,7 @@ def edit_note_command(call: types.CallbackQuery):
 def edit_note_step(message: types.Message):
     note = message.text or ''
     if len(note) > 500:
-        wait_msg = bot.send_message(message.chat.id, '❌ Note can not be more than 500 characters.')
+        wait_msg = bot.send_message(message.chat.id, '❌ یادداشت نمی‌تواند بیشتر از ۵۰۰ کاراکتر باشد.')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
         return bot.register_next_step_handler(wait_msg, edit_note_step)
@@ -614,7 +616,7 @@ def edit_note_step(message: types.Message):
         username = mem_store.get(f'{message.chat.id}:username')
         if not username:
             cleanup_messages(message.chat.id)
-            bot.reply_to(message, '❌ Something went wrong!\n restart bot /start')
+            bot.reply_to(message, '❌ خطایی رخ داد!\nربات را با /start دوباره راه‌اندازی کنید.')
         db_user = crud.get_user(db, username)
         last_note = db_user.note
         modify = UserModify(note=note)
@@ -627,11 +629,11 @@ def edit_note_step(message: types.Message):
             text = f"""\
 📝 <b>#Edit_Note #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{user.username}</code>
-<b>Last Note :</b> <code>{last_note}</code>
-<b>New Note :</b> <code>{user.note}</code>
+<b>نام کاربری :</b> <code>{user.username}</code>
+<b>یادداشت قبلی :</b> <code>{last_note}</code>
+<b>یادداشت جدید :</b> <code>{user.note}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={message.chat.id}">{message.from_user.full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={message.chat.id}">{message.from_user.full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
@@ -646,7 +648,7 @@ def user_command(call: types.CallbackQuery):
     with GetDB() as db:
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, '❌ User not found.', show_alert=True)
+            return bot.answer_callback_query(call.id, '❌ کاربر پیدا نشد.', show_alert=True)
         user = UserResponse.model_validate(db_user)
         bot.edit_message_text(
             get_user_info_text(db_user),
@@ -658,7 +660,7 @@ def user_command(call: types.CallbackQuery):
 def revoke_sub_command(call: types.CallbackQuery):
     username = call.data.split(":")[1]
     bot.edit_message_text(
-        f"⚠️ Are you sure? This will *Revoke Subscription* link for `{username}`‼️",
+        f"⚠️ مطمئن هستید؟ لینک *اشتراک* کاربر `{username}` باطل می‌شود‼️",
         call.message.chat.id,
         call.message.message_id,
         parse_mode="markdown",
@@ -672,7 +674,7 @@ def links_command(call: types.CallbackQuery):
     with GetDB() as db:
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ کاربر پیدا نشد.", show_alert=True)
 
         user = UserResponse.model_validate(db_user)
 
@@ -700,11 +702,11 @@ def genqr_command(call: types.CallbackQuery):
     with GetDB() as db:
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ کاربر پیدا نشد.", show_alert=True)
 
         user = UserResponse.model_validate(db_user)
 
-        bot.answer_callback_query(call.id, "Generating QR code...")
+        bot.answer_callback_query(call.id, "⏳ در حال ساخت QR code...")
 
         if qr_select == 'configs':
             for link in user.links:
@@ -720,27 +722,27 @@ def genqr_command(call: types.CallbackQuery):
                     parse_mode="HTML"
                 )
         else:
-            data_limit = readable_size(user.data_limit) if user.data_limit else "Unlimited"
+            data_limit = readable_size(user.data_limit) if user.data_limit else "نامحدود"
             used_traffic = readable_size(user.used_traffic) if user.used_traffic else "-"
             data_left = readable_size(user.data_limit - user.used_traffic) if user.data_limit else "-"
             on_hold_timeout = user.on_hold_timeout.strftime("%Y-%m-%d") if user.on_hold_timeout else "-"
             on_hold_duration = user.on_hold_expire_duration // (24 * 60 * 60) if user.on_hold_expire_duration else None
-            expiry_date = datetime.fromtimestamp(user.expire).date() if user.expire else "Never"
+            expiry_date = datetime.fromtimestamp(user.expire).date() if user.expire else "هرگز"
             time_left = time_to_string(datetime.fromtimestamp(user.expire)) if user.expire else "-"
             if user.status == UserStatus.on_hold:
-                expiry_text = f"⏰ <b>On Hold Duration:</b> <code>{on_hold_duration} days</code> (auto start at <code>{
+                expiry_text = f"⏰ <b>مدت حالت در انتظار:</b> <code>{on_hold_duration} روز</code> (شروع خودکار در <code>{
                     on_hold_timeout}</code>)"
             else:
-                expiry_text = f"📅 <b>Expiry Date:</b> <code>{expiry_date}</code> ({time_left})"
+                expiry_text = f"📅 <b>تاریخ انقضا:</b> <code>{expiry_date}</code> ({time_left})"
             text = f"""\
-{statuses[user.status]} <b>Status:</b> <code>{user.status.title()}</code>
+{statuses[user.status]} <b>وضعیت:</b> <code>{status_names[user.status]}</code>
 
-🔤 <b>Username:</b> <code>{user.username}</code>
+🔤 <b>نام کاربری:</b> <code>{user.username}</code>
 
-🔋 <b>Data limit:</b> <code>{data_limit}</code>
-📶 <b>Data Used:</b> <code>{used_traffic}</code> (<code>{data_left}</code> left)
+🔋 <b>سقف حجم:</b> <code>{data_limit}</code>
+📶 <b>حجم مصرف‌شده:</b> <code>{used_traffic}</code> (<code>{data_left}</code> باقی‌مانده)
 {expiry_text}
-🚀 <b><a href="{user.subscription_url}">Subscription</a>:</b> <code>{user.subscription_url}</code>"""
+🚀 <b><a href="{user.subscription_url}">اشتراک</a>:</b> <code>{user.subscription_url}</code>"""
 
             with io.BytesIO() as f:
                 qr = qrcode.QRCode(border=6)
@@ -782,12 +784,12 @@ def template_charge_command(call: types.CallbackQuery):
     with GetDB() as db:
         template = crud.get_user_template(db, template_id)
         if not template:
-            return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ قالب پیدا نشد.", show_alert=True)
         template = UserTemplateResponse.model_validate(template)
 
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ کاربر پیدا نشد.", show_alert=True)
         user = UserResponse.model_validate(db_user)
         if (user.data_limit and not user.expire) or (not user.data_limit and user.expire):
             expire = (datetime.fromtimestamp(db_user.expire) if db_user.expire else today)
@@ -798,9 +800,9 @@ def template_charge_command(call: types.CallbackQuery):
             db_user.status = UserStatus.active
             bot.edit_message_text(
                 f"""\
-‼️ <b>If add template <u>Data limit</u> and <u>Time</u> to the user, the user will be this</b>:\n\n\
+‼️ <b>اگر قالب <u>سقف حجم</u> و <u>زمان</u> به کاربر اضافه شود، وضعیت به این شکل می‌شود:</b>\n\n\
 {get_user_info_text(db_user)}\n\n\
-<b>Add template <u>Data limit</u> and <u>Time</u> to user or Reset to <u>Template default</u></b>⁉️""",
+<b>افزودن قالب <u>سقف حجم</u> و <u>زمان</u> به مقدار فعلی، یا بازنشانی به <u>پیش‌فرض قالب</u>؟</b>⁉️""",
                 call.message.chat.id, call.message.message_id, parse_mode='html',
                 reply_markup=BotKeyboard.charge_add_or_reset(
                     username=username, template_id=template_id))
@@ -816,7 +818,7 @@ def template_charge_command(call: types.CallbackQuery):
             )
             db_user = crud.update_user(db, db_user, modify)
             xray.operations.add_user(db_user)
-            bot.answer_callback_query(call.id, "🔋 User Successfully Charged!")
+            bot.answer_callback_query(call.id, "🔋 کاربر با موفقیت شارژ شد!")
             bot.edit_message_text(
                 get_user_info_text(db_user),
                 call.message.chat.id,
@@ -827,20 +829,20 @@ def template_charge_command(call: types.CallbackQuery):
                 text = f"""\
 🔋 <b>#Charged #Reset #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Template :</b> <code>{template.name}</code>
-<b>Username :</b> <code>{user.username}</code>
+<b>قالب :</b> <code>{template.name}</code>
+<b>نام کاربری :</b> <code>{user.username}</code>
 ➖➖➖➖➖➖➖➖➖
-<u><b>Last status</b></u>
-<b>├Traffic Limit :</b> <code>{readable_size(user.data_limit) if user.data_limit else "Unlimited"}</code>
-<b>├Expire Date :</b> <code>\
-{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "Never"}</code>
+<u><b>وضعیت قبلی</b></u>
+<b>├سقف حجم :</b> <code>{readable_size(user.data_limit) if user.data_limit else "نامحدود"}</code>
+<b>├تاریخ انقضا :</b> <code>\
+{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "هرگز"}</code>
 ➖➖➖➖➖➖➖➖➖
-<u><b>New status</b></u>
-<b>├Traffic Limit :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "Unlimited"}</code>
-<b>├Expire Date :</b> <code>\
-{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "Never"}</code>
+<u><b>وضعیت جدید</b></u>
+<b>├سقف حجم :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "نامحدود"}</code>
+<b>├تاریخ انقضا :</b> <code>\
+{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "هرگز"}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={call.from_user.id}">{call.from_user.full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={call.from_user.id}">{call.from_user.full_name}</a>"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -854,9 +856,9 @@ def template_charge_command(call: types.CallbackQuery):
             db_user.status = UserStatus.active
             bot.edit_message_text(
                 f"""\
-‼️ <b>If add template <u>Data limit</u> and <u>Time</u> to the user, the user will be this</b>:\n\n\
+‼️ <b>اگر قالب <u>سقف حجم</u> و <u>زمان</u> به کاربر اضافه شود، وضعیت به این شکل می‌شود:</b>\n\n\
 {get_user_info_text(db_user)}\n\n\
-<b>Add template <u>Data limit</u> and <u>Time</u> to user or Reset to <u>Template default</u></b>⁉️""",
+<b>افزودن قالب <u>سقف حجم</u> و <u>زمان</u> به مقدار فعلی، یا بازنشانی به <u>پیش‌فرض قالب</u>؟</b>⁉️""",
                 call.message.chat.id, call.message.message_id, parse_mode='html',
                 reply_markup=BotKeyboard.charge_add_or_reset(
                     username=username, template_id=template_id))
@@ -868,14 +870,14 @@ def charge_command(call: types.CallbackQuery):
     with GetDB() as db:
         templates = crud.get_user_templates(db)
         if not templates:
-            return bot.answer_callback_query(call.id, "You don't have any User Templates!")
+            return bot.answer_callback_query(call.id, "❌ هیچ قالب کاربری ندارید.")
 
         db_user = crud.get_user(db, username)
         if not db_user:
-            return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ کاربر پیدا نشد.", show_alert=True)
 
     bot.edit_message_text(
-        f"{call.message.html_text}\n\n🔢 Select <b>User Template</b> to charge:",
+        f"{call.message.html_text}\n\n🔢 قالب کاربری موردنظر برای شارژ را انتخاب کنید:",
         call.message.chat.id,
         call.message.message_id,
         parse_mode='html',
@@ -892,7 +894,7 @@ def add_user_from_template_command(call: types.CallbackQuery):
     with GetDB() as db:
         templates = crud.get_user_templates(db)
         if not templates:
-            return bot.answer_callback_query(call.id, "You don't have any User Templates!")
+            return bot.answer_callback_query(call.id, "❌ هیچ قالب کاربری ندارید.")
 
     if call.data == "template_add_bulk_user":
         mem_store.set(f"{call.message.chat.id}:is_bulk", True)
@@ -902,7 +904,7 @@ def add_user_from_template_command(call: types.CallbackQuery):
         mem_store.set(f"{call.message.chat.id}:is_bulk_from_template", False)
 
     bot.edit_message_text(
-        "<b>Select a Template to create user from</b>:",
+        "<b>یک قالب برای ساخت کاربر انتخاب کنید:</b>:",
         call.message.chat.id,
         call.message.message_id,
         parse_mode='html',
@@ -916,14 +918,14 @@ def add_user_from_template(call: types.CallbackQuery):
     with GetDB() as db:
         template = crud.get_user_template(db, template_id)
         if not template:
-            return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
+            return bot.answer_callback_query(call.id, "❌ قالب پیدا نشد.", show_alert=True)
         template = UserTemplateResponse.model_validate(template)
 
     text = get_template_info_text(template)
     if template.username_prefix:
-        text += f"\n⚠️ Username will be prefixed with <code>{template.username_prefix}</code>"
+        text += f"\n⚠️ یک پیشوند به نام کاربری اضافه می‌شود: <code>{template.username_prefix}</code>"
     if template.username_suffix:
-        text += f"\n⚠️ Username will be suffixed with <code>{template.username_suffix}</code>"
+        text += f"\n⚠️ یک پسوند به نام کاربری اضافه می‌شود: <code>{template.username_suffix}</code>"
 
     mem_store.set(f"{call.message.chat.id}:template_id", template.id)
     template_msg = bot.edit_message_text(
@@ -932,7 +934,7 @@ def add_user_from_template(call: types.CallbackQuery):
         call.message.message_id,
         parse_mode="HTML"
     )
-    text = '👤 Enter username:\n⚠️ Username only can be 3 to 32 characters and contain a-z, A-Z, 0-9, and underscores in between.'
+    text = '👤 نام کاربری را وارد کنید:\n⚠️ نام کاربری باید ۳ تا ۳۲ کاراکتر و شامل a-z، A-Z، 0-9 و آندرلاین باشد.'
     msg = bot.send_message(
         call.message.chat.id,
         text,
@@ -956,14 +958,14 @@ def random_username(call: types.CallbackQuery):
     cleanup_messages(call.message.chat.id)
     if mem_store.get(f"{call.message.chat.id}:is_bulk", False) and not mem_store.get(f"{call.message.chat.id}:is_bulk_from_template", False):
         msg = bot.send_message(call.message.chat.id,
-                               'how many do you want?',
+                               'چند کاربر بسازید؟',
                                reply_markup=BotKeyboard.inline_cancel_action())
         schedule_delete_message(call.message.chat.id, msg.id)
         return bot.register_next_step_handler(msg, add_user_bulk_number_step, username=username)
 
     if not template_id:
         msg = bot.send_message(call.message.chat.id,
-                               '⬆️ Enter Data Limit (GB):\n⚠️ Send 0 for unlimited.',
+                               '⬆️ سقف حجم (گیگابایت):\n⚠️ برای نامحدود عدد 0 را بفرستید.',
                                reply_markup=BotKeyboard.inline_cancel_action())
         schedule_delete_message(call.message.chat.id, msg.id)
         return bot.register_next_step_handler(call.message, add_user_data_limit_step, username=username)
@@ -986,13 +988,13 @@ def random_username(call: types.CallbackQuery):
         expire_date = today + relativedelta(seconds=template.expire_duration)
     mem_store.set(f"{call.message.chat.id}:expire_date", expire_date)
 
-    text = f"📝 Creating user <code>{username}</code>\n" + get_template_info_text(template)
+    text = f"📝 در حال ساخت کاربر <code>{username}</code>\n" + get_template_info_text(template)
 
     mem_store.set(f"{call.message.chat.id}:template_info_text", text)
 
     if mem_store.get(f"{call.message.chat.id}:is_bulk", False):
         msg = bot.send_message(call.message.chat.id,
-                               'how many do you want?',
+                               'چند کاربر بسازید؟',
                                reply_markup=BotKeyboard.inline_cancel_action())
         schedule_delete_message(call.message.chat.id, msg.id)
         return bot.register_next_step_handler(msg, add_user_bulk_number_step, username=username)
@@ -1000,7 +1002,7 @@ def random_username(call: types.CallbackQuery):
         if expire_date:
             msg = bot.send_message(
                 call.message.chat.id,
-                '⚡ Select User Status:\nOn Hold: Expiration starts after the first connection\nActive: Expiration starts from now',
+                '⚡ وضعیت کاربر را انتخاب کنید:\nدر انتظار: انقضا پس از اولین اتصال شروع می‌شود\nفعال: انقضا از همین حالا شروع می‌شود',
                 reply_markup=BotKeyboard.user_status_select())
             schedule_delete_message(call.message.chat.id, msg.id)
         else:
@@ -1021,10 +1023,10 @@ def random_username(call: types.CallbackQuery):
 def add_user_from_template_username_step(message: types.Message):
     template_id = mem_store.get(f"{message.chat.id}:template_id")
     if template_id is None:
-        return bot.send_message(message.chat.id, "An error occurred in the process! try again.")
+        return bot.send_message(message.chat.id, "❌ خطایی در فرایند رخ داد! دوباره تلاش کنید.")
 
     if not message.text:
-        wait_msg = bot.send_message(message.chat.id, '❌ Username can not be empty.')
+        wait_msg = bot.send_message(message.chat.id, '❌ نام کاربری نمی‌تواند خالی باشد.')
         schedule_delete_message(message.chat.id, wait_msg.message_id, message.message_id)
         return bot.register_next_step_handler(wait_msg, add_user_from_template_username_step)
 
@@ -1041,14 +1043,14 @@ def add_user_from_template_username_step(message: types.Message):
         if not match:
             wait_msg = bot.send_message(
                 message.chat.id,
-                '❌ Username only can be 3 to 32 characters and contain a-z, A-Z, 0-9, and underscores in between.')
+                '❌ نام کاربری باید ۳ تا ۳۲ کاراکتر و شامل a-z، A-Z، 0-9 و آندرلاین باشد.')
             schedule_delete_message(message.chat.id, wait_msg.message_id, message.message_id)
             return bot.register_next_step_handler(wait_msg, add_user_from_template_username_step)
 
         if len(username) < 3:
             wait_msg = bot.send_message(
                 message.chat.id,
-                f"❌ Username can't be generated because is shorter than 32 characters! username: <code>{
+                f"❌ نام کاربری کوتاه‌تر از ۳ کاراکتر است! نام کاربری: <code>{
                     username}</code>",
                 parse_mode="HTML")
             schedule_delete_message(message.chat.id, wait_msg.message_id, message.message_id)
@@ -1056,14 +1058,14 @@ def add_user_from_template_username_step(message: types.Message):
         elif len(username) > 32:
             wait_msg = bot.send_message(
                 message.chat.id,
-                f"❌ Username can't be generated because is longer than 32 characters! username: <code>{
+                f"❌ نام کاربری بلندتر از ۳۲ کاراکتر است! نام کاربری: <code>{
                     username}</code>",
                 parse_mode="HTML")
             schedule_delete_message(message.chat.id, wait_msg.message_id, message.message_id)
             return bot.register_next_step_handler(wait_msg, add_user_from_template_username_step)
 
         if crud.get_user(db, username):
-            wait_msg = bot.send_message(message.chat.id, '❌ Username already exists.')
+            wait_msg = bot.send_message(message.chat.id, '❌ این نام کاربری قبلاً وجود دارد.')
             schedule_delete_message(message.chat.id, wait_msg.message_id, message.message_id)
             return bot.register_next_step_handler(wait_msg, add_user_from_template_username_step)
         template = UserTemplateResponse.model_validate(template)
@@ -1077,13 +1079,13 @@ def add_user_from_template_username_step(message: types.Message):
         expire_date = today + relativedelta(seconds=template.expire_duration)
     mem_store.set(f"{message.chat.id}:expire_date", expire_date)
 
-    text = f"📝 Creating user <code>{username}</code>\n" + get_template_info_text(template)
+    text = f"📝 در حال ساخت کاربر <code>{username}</code>\n" + get_template_info_text(template)
 
     mem_store.set(f"{message.chat.id}:template_info_text", text)
 
     if mem_store.get(f"{message.chat.id}:is_bulk", False):
         msg = bot.send_message(message.chat.id,
-                               'how many do you want?',
+                               'چند کاربر بسازید؟',
                                reply_markup=BotKeyboard.inline_cancel_action())
         schedule_delete_message(message.chat.id, msg.id)
         return bot.register_next_step_handler(msg, add_user_bulk_number_step, username=username)
@@ -1091,7 +1093,7 @@ def add_user_from_template_username_step(message: types.Message):
         if expire_date:
             msg = bot.send_message(
                 message.chat.id,
-                '⚡ Select User Status:\nOn Hold: Expiration starts after the first connection\nActive: Expiration starts from now',
+                '⚡ وضعیت کاربر را انتخاب کنید:\nدر انتظار: انقضا پس از اولین اتصال شروع می‌شود\nفعال: انقضا از همین حالا شروع می‌شود',
                 reply_markup=BotKeyboard.user_status_select())
             schedule_delete_message(message.chat.id, msg.id)
         else:
@@ -1126,8 +1128,7 @@ def add_user_command(call: types.CallbackQuery):
 
     username_msg = bot.send_message(
         call.message.chat.id,
-        '👤 Enter username:\n⚠️Username only can be 3 to 32 characters and contain a-z, A-Z 0-9, and underscores in '
-        'between.',
+        '👤 نام کاربری را وارد کنید:\n⚠️ نام کاربری باید ۳ تا ۳۲ کاراکتر و شامل a-z، A-Z، 0-9 و آندرلاین باشد.',
         reply_markup=BotKeyboard.random_username())
     schedule_delete_message(call.message.chat.id, username_msg.id)
     bot.register_next_step_handler(username_msg, add_user_username_step)
@@ -1136,20 +1137,20 @@ def add_user_command(call: types.CallbackQuery):
 def add_user_username_step(message: types.Message):
     username = message.text
     if not username:
-        wait_msg = bot.send_message(message.chat.id, '❌ Username can not be empty.')
+        wait_msg = bot.send_message(message.chat.id, '❌ نام کاربری نمی‌تواند خالی باشد.')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
         return bot.register_next_step_handler(wait_msg, add_user_username_step)
     if not re.match(r"^(?=\w{3,32}\b)[a-zA-Z0-9-_@.]+(?:_[a-zA-Z0-9-_@.]+)*$", username):
         wait_msg = bot.send_message(
             message.chat.id,
-            '❌ Username only can be 3 to 32 characters and contain a-z, A-Z, 0-9, and underscores in between.')
+            '❌ نام کاربری باید ۳ تا ۳۲ کاراکتر و شامل a-z، A-Z، 0-9 و آندرلاین باشد.')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
         return bot.register_next_step_handler(wait_msg, add_user_username_step)
     with GetDB() as db:
         if crud.get_user(db, username):
-            wait_msg = bot.send_message(message.chat.id, '❌ Username already exists.')
+            wait_msg = bot.send_message(message.chat.id, '❌ این نام کاربری قبلاً وجود دارد.')
             schedule_delete_message(message.chat.id, wait_msg.id)
             schedule_delete_message(message.chat.id, message.id)
             return bot.register_next_step_handler(wait_msg, add_user_username_step)
@@ -1157,12 +1158,12 @@ def add_user_username_step(message: types.Message):
     cleanup_messages(message.chat.id)
     if mem_store.get(f"{message.chat.id}:is_bulk", False):
         msg = bot.send_message(message.chat.id,
-                               'how many do you want?',
+                               'چند کاربر بسازید؟',
                                reply_markup=BotKeyboard.inline_cancel_action())
         schedule_delete_message(message.chat.id, msg.id)
         return bot.register_next_step_handler(msg, add_user_bulk_number_step, username=username)
     msg = bot.send_message(message.chat.id,
-                           '⬆️ Enter Data Limit (GB):\n⚠️ Send 0 for unlimited.',
+                           '⬆️ سقف حجم (گیگابایت):\n⚠️ برای نامحدود عدد 0 را بفرستید.',
                            reply_markup=BotKeyboard.inline_cancel_action())
     schedule_delete_message(message.chat.id, msg.id)
     bot.register_next_step_handler(msg, add_user_data_limit_step, username=username)
@@ -1171,13 +1172,13 @@ def add_user_username_step(message: types.Message):
 def add_user_bulk_number_step(message: types.Message, username: str):
     try:
         if int(message.text) < 1:
-            wait_msg = bot.send_message(message.chat.id, '❌ Bulk number must be greater or equal to 1.')
+            wait_msg = bot.send_message(message.chat.id, '❌ تعداد باید بزرگ‌تر یا مساوی ۱ باشد.')
             schedule_delete_message(message.chat.id, wait_msg.id)
             schedule_delete_message(message.chat.id, message.id)
             return bot.register_next_step_handler(wait_msg, add_user_bulk_number_step, username=username)
         mem_store.set(f'{message.chat.id}:number', int(message.text))
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ bulk must be a number.')
+        wait_msg = bot.send_message(message.chat.id, '❌ تعداد باید عدد باشد.')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
         return bot.register_next_step_handler(wait_msg, add_user_bulk_number_step, username=username)
@@ -1189,7 +1190,7 @@ def add_user_bulk_number_step(message: types.Message, username: str):
         if expire_date:
             msg = bot.send_message(
                 message.chat.id,
-                '⚡ Select User Status:\nOn Hold: Expiration starts after the first connection\nActive: Expiration starts from now',
+                '⚡ وضعیت کاربر را انتخاب کنید:\nدر انتظار: انقضا پس از اولین اتصال شروع می‌شود\nفعال: انقضا از همین حالا شروع می‌شود',
                 reply_markup=BotKeyboard.user_status_select())
             schedule_delete_message(message.chat.id, msg.id)
             return
@@ -1211,7 +1212,7 @@ def add_user_bulk_number_step(message: types.Message, username: str):
                     expire_date=expire_date,))
 
     msg = bot.send_message(message.chat.id,
-                           '⬆️ Enter Data Limit (GB):\n⚠️ Send 0 for unlimited.',
+                           '⬆️ سقف حجم (گیگابایت):\n⚠️ برای نامحدود عدد 0 را بفرستید.',
                            reply_markup=BotKeyboard.inline_cancel_action())
     schedule_delete_message(message.chat.id, msg.id)
     bot.register_next_step_handler(msg, add_user_data_limit_step, username=username)
@@ -1220,13 +1221,13 @@ def add_user_bulk_number_step(message: types.Message, username: str):
 def add_user_data_limit_step(message: types.Message, username: str):
     try:
         if float(message.text) < 0:
-            wait_msg = bot.send_message(message.chat.id, '❌ Data limit must be greater or equal to 0.')
+            wait_msg = bot.send_message(message.chat.id, '❌ سقف حجم باید بزرگ‌تر یا مساوی 0 باشد.')
             schedule_delete_message(message.chat.id, wait_msg.id)
             schedule_delete_message(message.chat.id, message.id)
             return bot.register_next_step_handler(wait_msg, add_user_data_limit_step, username=username)
         data_limit = float(message.text) * 1024 * 1024 * 1024
     except ValueError:
-        wait_msg = bot.send_message(message.chat.id, '❌ Data limit must be a number.')
+        wait_msg = bot.send_message(message.chat.id, '❌ سقف حجم باید عدد باشد.')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
         return bot.register_next_step_handler(wait_msg, add_user_data_limit_step, username=username)
@@ -1235,7 +1236,7 @@ def add_user_data_limit_step(message: types.Message, username: str):
     cleanup_messages(message.chat.id)
     msg = bot.send_message(
         message.chat.id,
-        '⚡ Select User Status:\nOn Hold: Expiration starts after the first connection\nActive: Expiration starts from now',
+        '⚡ وضعیت کاربر را انتخاب کنید:\nدر انتظار: انقضا پس از اولین اتصال شروع می‌شود\nفعال: انقضا از همین حالا شروع می‌شود',
         reply_markup=BotKeyboard.user_status_select())
     schedule_delete_message(message.chat.id, msg.id)
 
@@ -1250,7 +1251,7 @@ def add_user_status_step(call: types.CallbackQuery):
     data_limit = mem_store.get(f'{call.message.chat.id}:data_limit')
 
     if user_status not in ['active', 'onhold']:
-        return bot.answer_callback_query(call.id, '❌ Invalid status. Please choose Active or OnHold.')
+        return bot.answer_callback_query(call.id, '❌ وضعیت نامعتبر است. لطفاً «فعال» یا «در انتظار» را انتخاب کنید.')
 
     bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=None)
     bot.delete_message(call.message.chat.id, call.message.message_id)
@@ -1274,9 +1275,9 @@ def add_user_status_step(call: types.CallbackQuery):
                 expire_date=expire_date,))
 
     if user_status == 'onhold':
-        expiry_message = '⬆️ Enter Expire Days\nYou Can Use Regex Symbol: ^[0-9]{1,3}(M|D) :'
+        expiry_message = '⬆️ تعداد روز انقضا را وارد کنید\nمی‌توانید از الگو هم استفاده کنید: ^[0-9]{1,3}(M|D) :'
     else:
-        expiry_message = '⬆️ Enter Expire Date (YYYY-MM-DD)\nOr You Can Use Regex Symbol: ^[0-9]{1,3}(M|D) :\n⚠️ Send 0 for never expire.'
+        expiry_message = '⬆️ تاریخ انقضا (YYYY-MM-DD) را وارد کنید\nیا از الگو استفاده کنید: ^[0-9]{1,3}(M|D) :\n⚠️ برای بدون انقضا عدد 0 را بفرستید.'
 
     msg = bot.send_message(
         call.message.chat.id,
@@ -1310,16 +1311,16 @@ def add_user_expire_step(message: types.Message, username: str, data_limit: int,
                     expire_date = today + relativedelta(days=number)
         elif message.text == '0':
             if user_status == 'onhold':
-                raise ValueError("Expire days is required for an on hold user.")
+                raise ValueError("برای کاربر در انتظار، تعداد روز انقضا لازم است.")
             expire_date = None
         elif user_status == 'active':
             expire_date = datetime.strptime(message.text, "%Y-%m-%d")
             if expire_date < today:
-                raise ValueError("Expire date must be greater than today.")
+                raise ValueError("تاریخ انقضا باید بعد از امروز باشد.")
         else:
-            raise ValueError("Invalid input for onhold status.")
+            raise ValueError("ورودی نامعتبر برای حالت در انتظار.")
     except ValueError as e:
-        error_message = str(e) if str(e) != "Invalid input for onhold status." else "Invalid input. Please try again."
+        error_message = str(e) if str(e) != "ورودی نامعتبر برای حالت در انتظار." else "ورودی نامعتبر است. دوباره تلاش کنید."
         wait_msg = bot.send_message(message.chat.id, f'❌ {error_message}')
         schedule_delete_message(message.chat.id, wait_msg.id)
         schedule_delete_message(message.chat.id, message.id)
@@ -1334,7 +1335,7 @@ def add_user_expire_step(message: types.Message, username: str, data_limit: int,
     schedule_delete_message(message.chat.id, message.id)
     cleanup_messages(message.chat.id)
     if user_status == "onhold":
-        timeout_message = '⬆️ Enter timeout (YYYY-MM-DD)\nOr You Can Use Regex Symbol: ^[0-9]{1,3}(M|D) :\n⚠️ Send 0 for never timeout.'
+        timeout_message = '⬆️ تایم‌اوت را وارد کنید (YYYY-MM-DD)\nیا از الگو استفاده کنید: ^[0-9]{1,3}(M|D) :\n⚠️ برای بدون تایم‌اوت عدد 0 را بفرستید.'
         msg = bot.send_message(
             message.chat.id,
             timeout_message,
@@ -1344,15 +1345,15 @@ def add_user_expire_step(message: types.Message, username: str, data_limit: int,
         return bot.register_next_step_handler(msg, add_on_hold_timeout)
 
     bot.send_message(
-        message.chat.id, 'Select Protocols:\nUsername: {}\nData Limit: {}\nStatus: {}\nExpiry Date: {}'.format(
+        message.chat.id, 'انتخاب پروتکل‌ها:\nنام کاربری: {}\nسقف حجم: {}\nوضعیت: {}\nتاریخ انقضا: {}'.format(
             mem_store.get(f'{message.chat.id}:username'),
             readable_size(mem_store.get(f'{message.chat.id}:data_limit'))
-            if mem_store.get(f'{message.chat.id}:data_limit') else "Unlimited", mem_store.get(
-                f'{message.chat.id}:user_status'),
+            if mem_store.get(f'{message.chat.id}:data_limit') else "نامحدود", {'active': 'فعال', 'onhold': 'در انتظار'}.get(
+                mem_store.get(f'{message.chat.id}:user_status'), mem_store.get(f'{message.chat.id}:user_status')),
             mem_store.get(f'{message.chat.id}:expire_date').strftime("%Y-%m-%d")
             if isinstance(mem_store.get(f'{message.chat.id}:expire_date'),
                           datetime) else mem_store.get(f'{message.chat.id}:expire_date')
-            if mem_store.get(f'{message.chat.id}:expire_date') else 'Never'),
+            if mem_store.get(f'{message.chat.id}:expire_date') else 'هرگز'),
         reply_markup=BotKeyboard.select_protocols(
             mem_store.get(f'{message.chat.id}:protocols', {}), action="create"))
 
@@ -1376,7 +1377,7 @@ def add_on_hold_timeout(message: types.Message):
         else:
             onhold_timeout = datetime.strptime(message.text, "%Y-%m-%d")
             if onhold_timeout < today:
-                raise ValueError("Expire date must be greater than today.")
+                raise ValueError("تاریخ انقضا باید بعد از امروز باشد.")
     except ValueError as e:
         error_message = str(e)
         wait_msg = bot.send_message(message.chat.id, f'❌ {error_message}')
@@ -1390,15 +1391,15 @@ def add_on_hold_timeout(message: types.Message):
     cleanup_messages(message.chat.id)
 
     bot.send_message(
-        message.chat.id, 'Select Protocols:\nUsername: {}\nData Limit: {}\nStatus: {}\nExpiry Date: {}'.format(
+        message.chat.id, 'انتخاب پروتکل‌ها:\nنام کاربری: {}\nسقف حجم: {}\nوضعیت: {}\nتاریخ انقضا: {}'.format(
             mem_store.get(f'{message.chat.id}:username'),
             readable_size(mem_store.get(f'{message.chat.id}:data_limit'))
-            if mem_store.get(f'{message.chat.id}:data_limit') else "Unlimited", mem_store.get(
-                f'{message.chat.id}:user_status'),
+            if mem_store.get(f'{message.chat.id}:data_limit') else "نامحدود", {'active': 'فعال', 'onhold': 'در انتظار'}.get(
+                mem_store.get(f'{message.chat.id}:user_status'), mem_store.get(f'{message.chat.id}:user_status')),
             mem_store.get(f'{message.chat.id}:expire_date').strftime("%Y-%m-%d")
             if isinstance(mem_store.get(f'{message.chat.id}:expire_date'),
                           datetime) else mem_store.get(f'{message.chat.id}:expire_date')
-            if mem_store.get(f'{message.chat.id}:expire_date') else 'Never'),
+            if mem_store.get(f'{message.chat.id}:expire_date') else 'هرگز'),
         reply_markup=BotKeyboard.select_protocols(
             mem_store.get(f'{message.chat.id}:protocols', {}), action="create"))
 
@@ -1406,7 +1407,7 @@ def add_on_hold_timeout(message: types.Message):
 @bot.callback_query_handler(cb_query_startswith('select_inbound:'), is_admin=True)
 def select_inbounds(call: types.CallbackQuery):
     if not (username := mem_store.get(f'{call.message.chat.id}:username')):
-        return bot.answer_callback_query(call.id, '❌ No user selected.', show_alert=True)
+        return bot.answer_callback_query(call.id, '❌ کاربری انتخاب نشده است.', show_alert=True)
     protocols: dict[str, list[str]] = mem_store.get(f'{call.message.chat.id}:protocols', {})
     _, inbound, action = call.data.split(':')
     for protocol, inbounds in xray.config.inbounds_by_protocol.items():
@@ -1445,7 +1446,7 @@ def select_inbounds(call: types.CallbackQuery):
 @bot.callback_query_handler(cb_query_startswith('select_protocol:'), is_admin=True)
 def select_protocols(call: types.CallbackQuery):
     if not (username := mem_store.get(f'{call.message.chat.id}:username')):
-        return bot.answer_callback_query(call.id, '❌ No user selected.', show_alert=True)
+        return bot.answer_callback_query(call.id, '❌ کاربری انتخاب نشده است.', show_alert=True)
     protocols: dict[str, list[str]] = mem_store.get(f'{call.message.chat.id}:protocols', {})
     _, protocol, action = call.data.split(':')
     if protocol in protocols:
@@ -1496,7 +1497,7 @@ def confirm_user_command(call: types.CallbackQuery):
             xray.operations.remove_user(db_user)
 
         bot.edit_message_text(
-            '✅ User deleted.',
+            '✅ کاربر حذف شد.',
             call.message.chat.id,
             call.message.message_id,
             reply_markup=BotKeyboard.main_menu()
@@ -1505,12 +1506,12 @@ def confirm_user_command(call: types.CallbackQuery):
             text = f"""\
 🗑 <b>#Deleted #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{db_user.username}</code>
-<b>Traffic Limit :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "Unlimited"}</code>
-<b>Expire Date :</b> <code>\
-{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "Never"}</code>
+<b>نام کاربری :</b> <code>{db_user.username}</code>
+<b>سقف حجم :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "نامحدود"}</code>
+<b>تاریخ انقضا :</b> <code>\
+{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "هرگز"}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
@@ -1532,9 +1533,9 @@ def confirm_user_command(call: types.CallbackQuery):
             text = f"""\
 ❌ <b>#Disabled  #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
@@ -1556,9 +1557,9 @@ def confirm_user_command(call: types.CallbackQuery):
             text = f"""\
 ✅ <b>#Activated  #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
@@ -1581,23 +1582,23 @@ def confirm_user_command(call: types.CallbackQuery):
             text = f"""\
 🔁 <b>#Reset_usage  #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username</b> : <code>{username}</code>
+<b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
                 pass
     elif data == 'restart':
         m = bot.edit_message_text(
-            '🔄 Restarting XRay core...', call.message.chat.id, call.message.message_id)
+            '🔄 در حال ری‌استارت هسته Xray...', call.message.chat.id, call.message.message_id)
         config = xray.config.include_db_users()
         xray.core.restart(config)
         for node_id, node in list(xray.nodes.items()):
             if node.connected:
                 xray.operations.restart_node(node_id, config)
         bot.edit_message_text(
-            '✅ XRay core restarted successfully.',
+            '✅ هسته Xray با موفقیت ری‌استارت شد.',
             m.chat.id, m.message_id,
             reply_markup=BotKeyboard.main_menu()
         )
@@ -1607,12 +1608,12 @@ def confirm_user_command(call: types.CallbackQuery):
         with GetDB() as db:
             template = crud.get_user_template(db, template_id)
             if not template:
-                return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
+                return bot.answer_callback_query(call.id, "❌ قالب پیدا نشد.", show_alert=True)
             template = UserTemplateResponse.model_validate(template)
 
             db_user = crud.get_user(db, username)
             if not db_user:
-                return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
+                return bot.answer_callback_query(call.id, "❌ کاربر پیدا نشد.", show_alert=True)
             user = UserResponse.model_validate(db_user)
 
             inbounds = template.inbounds
@@ -1646,7 +1647,7 @@ def confirm_user_command(call: types.CallbackQuery):
                 )
             db_user = crud.update_user(db, db_user, modify)
             xray.operations.add_user(db_user)
-            bot.answer_callback_query(call.id, "🔋 User Successfully Charged!")
+            bot.answer_callback_query(call.id, "🔋 کاربر با موفقیت شارژ شد!")
             bot.edit_message_text(
                 get_user_info_text(db_user),
                 call.message.chat.id,
@@ -1657,20 +1658,20 @@ def confirm_user_command(call: types.CallbackQuery):
                 text = f"""\
 🔋 <b>#Charged #{data.split('_')[1].title()} #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Template :</b> <code>{template.name}</code>
-<b>Username :</b> <code>{user.username}</code>
+<b>قالب :</b> <code>{template.name}</code>
+<b>نام کاربری :</b> <code>{user.username}</code>
 ➖➖➖➖➖➖➖➖➖
-<u><b>Last status</b></u>
-<b>├Traffic Limit :</b> <code>{readable_size(user.data_limit) if user.data_limit else "Unlimited"}</code>
-<b>├Expire Date :</b> <code>\
-{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "Never"}</code>
+<u><b>وضعیت قبلی</b></u>
+<b>├سقف حجم :</b> <code>{readable_size(user.data_limit) if user.data_limit else "نامحدود"}</code>
+<b>├تاریخ انقضا :</b> <code>\
+{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "هرگز"}</code>
 ➖➖➖➖➖➖➖➖➖
-<u><b>New status</b></u>
-<b>├Traffic Limit :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "Unlimited"}</code>
-<b>├Expire Date :</b> <code>\
-{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "Never"}</code>
+<u><b>وضعیت جدید</b></u>
+<b>├سقف حجم :</b> <code>{readable_size(db_user.data_limit) if db_user.data_limit else "نامحدود"}</code>
+<b>├تاریخ انقضا :</b> <code>\
+{datetime.fromtimestamp(db_user.expire).strftime('%H:%M:%S %Y-%m-%d') if db_user.expire else "هرگز"}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>\
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>\
 """
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
@@ -1686,14 +1687,14 @@ def confirm_user_command(call: types.CallbackQuery):
                 pass
             return bot.send_message(
                 call.message.chat.id,
-                '❌ Bot reload detected. Please start over.',
+                '❌ ربات دوباره بارگذاری شده است. لطفاً از ابتدا شروع کنید.',
                 reply_markup=BotKeyboard.main_menu()
             )
 
         if not mem_store.get(f'{call.message.chat.id}:protocols'):
             return bot.answer_callback_query(
                 call.id,
-                '❌ No inbounds selected.',
+                '❌ هیچ اینباندی انتخاب نشده است.',
                 show_alert=True
             )
 
@@ -1703,7 +1704,7 @@ def confirm_user_command(call: types.CallbackQuery):
         with GetDB() as db:
             db_user = crud.get_user(db, username)
             if not db_user:
-                return bot.answer_callback_query(call.id, text=f"User not found!", show_alert=True)
+                return bot.answer_callback_query(call.id, text=f"❌ کاربر پیدا نشد.", show_alert=True)
 
             proxies = {p.type.value: p.settings for p in db_user.proxies}
 
@@ -1739,7 +1740,7 @@ def confirm_user_command(call: types.CallbackQuery):
             if user.status == UserStatus.active:
                 xray.operations.update_user(db_user)
 
-            bot.answer_callback_query(call.id, "✅ User updated successfully.")
+            bot.answer_callback_query(call.id, "✅ کاربر با موفقیت به‌روزرسانی شد.")
             bot.edit_message_text(
                 get_user_info_text(db_user),
                 call.message.chat.id,
@@ -1747,14 +1748,14 @@ def confirm_user_command(call: types.CallbackQuery):
                 parse_mode="HTML",
                 reply_markup=BotKeyboard.user_menu({'username': db_user.username, 'status': db_user.status}))
         if TELEGRAM_LOGGER_CHANNEL_ID:
-            tag = f'\n➖➖➖➖➖➖➖➖➖ \n<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>'
+            tag = f'\n➖➖➖➖➖➖➖➖➖ \n<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>'
             if last_user.data_limit != user.data_limit:
                 text = f"""\
 📶 <b>#Traffic_Change #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{user.username}</code>
-<b>Last Traffic Limit :</b> <code>{readable_size(last_user.data_limit) if last_user.data_limit else "Unlimited"}</code>
-<b>New Traffic Limit :</b> <code>{readable_size(user.data_limit) if user.data_limit else "Unlimited"}</code>{tag}"""
+<b>نام کاربری :</b> <code>{user.username}</code>
+<b>سقف حجم قبلی :</b> <code>{readable_size(last_user.data_limit) if last_user.data_limit else "نامحدود"}</code>
+<b>سقف حجم جدید :</b> <code>{readable_size(user.data_limit) if user.data_limit else "نامحدود"}</code>{tag}"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -1763,11 +1764,11 @@ def confirm_user_command(call: types.CallbackQuery):
                 text = f"""\
 📅 <b>#Expiry_Change #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{user.username}</code>
-<b>Last Expire Date :</b> <code>\
-{datetime.fromtimestamp(last_user.expire).strftime('%H:%M:%S %Y-%m-%d') if last_user.expire else "Never"}</code>
-<b>New Expire Date :</b> <code>\
-{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "Never"}</code>{tag}"""
+<b>نام کاربری :</b> <code>{user.username}</code>
+<b>تاریخ انقضای قبلی :</b> <code>\
+{datetime.fromtimestamp(last_user.expire).strftime('%H:%M:%S %Y-%m-%d') if last_user.expire else "هرگز"}</code>
+<b>تاریخ انقضای جدید :</b> <code>\
+{datetime.fromtimestamp(user.expire).strftime('%H:%M:%S %Y-%m-%d') if user.expire else "هرگز"}</code>{tag}"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -1776,9 +1777,9 @@ def confirm_user_command(call: types.CallbackQuery):
                 text = f"""\
 ⚙️ <b>#Inbounds_Change #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{user.username}</code>
-<b>Last Proxies :</b> <code>{", ".join(list(last_user.inbounds.values())[0])}</code>
-<b>New Proxies :</b> <code>{", ".join(list(user.inbounds.values())[0])}</code>{tag}"""
+<b>نام کاربری :</b> <code>{user.username}</code>
+<b>پروکسی‌های قبلی :</b> <code>{", ".join(list(last_user.inbounds.values())[0])}</code>
+<b>پروکسی‌های جدید :</b> <code>{", ".join(list(user.inbounds.values())[0])}</code>{tag}"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -1792,14 +1793,14 @@ def confirm_user_command(call: types.CallbackQuery):
                 pass
             return bot.send_message(
                 call.message.chat.id,
-                '❌ Bot reload detected. Please start over.',
+                '❌ ربات دوباره بارگذاری شده است. لطفاً از ابتدا شروع کنید.',
                 reply_markup=BotKeyboard.main_menu()
             )
 
         if not mem_store.get(f'{call.message.chat.id}:protocols'):
             return bot.answer_callback_query(
                 call.id,
-                '❌ No inbounds selected.',
+                '❌ هیچ اینباندی انتخاب نشده است.',
                 show_alert=True
             )
 
@@ -1849,7 +1850,7 @@ def confirm_user_command(call: types.CallbackQuery):
                 if not xray.config.inbounds_by_protocol.get(proxy_type):
                     return bot.answer_callback_query(
                         call.id,
-                        f'❌ Protocol {proxy_type} is disabled on your server',
+                        f'❌ پروتکل {proxy_type} روی سرور شما غیرفعال است',
                         show_alert=True
                     )
             try:
@@ -1879,28 +1880,28 @@ def confirm_user_command(call: types.CallbackQuery):
                 db.rollback()
                 return bot.answer_callback_query(
                     call.id,
-                    '❌ Username already exists.',
+                    '❌ این نام کاربری قبلاً وجود دارد.',
                     show_alert=True
                 )
             if TELEGRAM_LOGGER_CHANNEL_ID:
                 text = f"""\
 🆕 <b>#Created #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username :</b> <code>{user.username}</code>
-<b>Status :</b> <code>{'Active' if user_status == 'active' else 'On Hold'}</code>
-<b>Traffic Limit :</b> <code>{readable_size(user.data_limit) if user.data_limit else "Unlimited"}</code>
+<b>نام کاربری :</b> <code>{user.username}</code>
+<b>وضعیت :</b> <code>{'فعال' if user_status == 'active' else 'در انتظار'}</code>
+<b>سقف حجم :</b> <code>{readable_size(user.data_limit) if user.data_limit else "نامحدود"}</code>
 """
                 if user_status == 'onhold':
                     text += f"""\
-<b>On Hold Expire Duration :</b> <code>{new_user.on_hold_expire_duration // (24*60*60)} days</code>
-<b>On Hold Timeout :</b> <code>{new_user.on_hold_timeout.strftime("%H:%M:%S %Y-%m-%d") if new_user.on_hold_timeout else "-"}</code>"""
+<b>مدت انقضای حالت در انتظار :</b> <code>{new_user.on_hold_expire_duration // (24*60*60)} روز</code>
+<b>تایم‌اوت حالت در انتظار :</b> <code>{new_user.on_hold_timeout.strftime("%H:%M:%S %Y-%m-%d") if new_user.on_hold_timeout else "-"}</code>"""
                 else:
-                    text += f"""<b>Expire Date :</b> \
-<code>{datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "Never"}</code>\n"""
+                    text += f"""<b>تاریخ انقضا :</b> \
+<code>{datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "هرگز"}</code>\n"""
                 text += f"""
-<b>Proxies :</b> <code>{"" if not proxies else ", ".join([proxy.type for proxy in proxies])}</code>
+<b>پروکسی‌ها :</b> <code>{"" if not proxies else ", ".join([proxy.type for proxy in proxies])}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -1908,7 +1909,7 @@ def confirm_user_command(call: types.CallbackQuery):
 
     elif data in ['delete_expired', 'delete_limited']:
         bot.edit_message_text(
-            '⏳ <b>In Progress...</b>',
+            '⏳ <b>در حال انجام...</b>',
             call.message.chat.id,
             call.message.message_id,
             parse_mode="HTML")
@@ -1917,7 +1918,7 @@ def confirm_user_command(call: types.CallbackQuery):
                 db, status=[UserStatus.limited if data == 'delete_limited' else UserStatus.expired])
             file_name = f'{data[8:]}_users_{int(now.timestamp()*1000)}.txt'
             with open(file_name, 'w') as f:
-                f.write('USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n')
+                f.write('نام کاربری\tانقضا\tمصرف/سقف\tوضعیت\n')
                 deleted = 0
                 for user in depleted_users:
                     try:
@@ -1926,14 +1927,14 @@ def confirm_user_command(call: types.CallbackQuery):
                         deleted += 1
                         f.write(
                             f'{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else "never"}\
+\t{datetime.fromtimestamp(user.expire) if user.expire else "هرگز"}\
 \t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else "Unlimited"}\
+/{readable_size(user.data_limit) if user.data_limit else "نامحدود"}\
 \t{user.status}\n')
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
             bot.edit_message_text(
-                f'✅ <code>{deleted}</code>/<code>{len(depleted_users)}</code> <b>{data[7:].title()} Users Deleted</b>',
+                f'✅ <code>{deleted}</code>/<code>{len(depleted_users)}</code> کاربر <b>{"منقضی" if data == "delete_expired" else "محدود"}</b> حذف شد',
                 call.message.chat.id,
                 call.message.message_id,
                 parse_mode="HTML",
@@ -1942,9 +1943,9 @@ def confirm_user_command(call: types.CallbackQuery):
                 text = f"""\
 🗑 <b>#Delete #{data[7:].title()} #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Count:</b> <code>{deleted}</code>
+<b>تعداد:</b> <code>{deleted}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 try:
                     bot.send_document(TELEGRAM_LOGGER_CHANNEL_ID, open(
                         file_name, 'rb'), caption=text, parse_mode='HTML')
@@ -1954,14 +1955,14 @@ def confirm_user_command(call: types.CallbackQuery):
     elif data == 'add_data':
         schedule_delete_message(
             call.message.chat.id,
-            bot.send_message(chat_id, '⏳ <b>In Progress...</b>', 'HTML').id)
+            bot.send_message(chat_id, '⏳ <b>در حال انجام...</b>', 'HTML').id)
         data_limit = float(call.data.split(":")[2]) * 1024 * 1024 * 1024
         with GetDB() as db:
             users = crud.get_users(db)
             counter = 0
             file_name = f'new_data_limit_users_{int(now.timestamp()*1000)}.txt'
             with open(file_name, 'w') as f:
-                f.write('USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n')
+                f.write('نام کاربری\tانقضا\tمصرف/سقف\tوضعیت\n')
                 for user in users:
                     try:
                         if user.data_limit and user.status not in [UserStatus.limited, UserStatus.expired]:
@@ -1969,27 +1970,27 @@ def confirm_user_command(call: types.CallbackQuery):
                             counter += 1
                             f.write(
                                 f'{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else "never"}\
+\t{datetime.fromtimestamp(user.expire) if user.expire else "هرگز"}\
 \t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else "Unlimited"}\
+/{readable_size(user.data_limit) if user.data_limit else "نامحدود"}\
 \t{user.status}\n')
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
             cleanup_messages(chat_id)
             bot.send_message(
                 chat_id,
-                f'✅ <b>{counter}/{len(users)} Users</b> Data Limit according to <code>{"+" if data_limit >
-                                                                                       0 else "-"}{readable_size(abs(data_limit))}</code>',
+                f'✅ <b>{counter}/{len(users)} کاربر</b> با سقف حجم <code>{"+" if data_limit >
+                                                                                       0 else "-"}{readable_size(abs(data_limit))}</code> تغییر کرد',
                 'HTML',
                 reply_markup=BotKeyboard.main_menu())
             if TELEGRAM_LOGGER_CHANNEL_ID:
                 text = f"""\
 📶 <b>#Traffic_Change #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>According to:</b> <code>{"+" if data_limit > 0 else "-"}{readable_size(abs(data_limit))}</code>
-<b>Count:</b> <code>{counter}</code>
+<b>به مقدار:</b> <code>{"+" if data_limit > 0 else "-"}{readable_size(abs(data_limit))}</code>
+<b>تعداد:</b> <code>{counter}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 try:
                     bot.send_document(TELEGRAM_LOGGER_CHANNEL_ID, open(
                         file_name, 'rb'), caption=text, parse_mode='HTML')
@@ -2000,14 +2001,14 @@ def confirm_user_command(call: types.CallbackQuery):
     elif data == 'add_time':
         schedule_delete_message(
             call.message.chat.id,
-            bot.send_message(chat_id, '⏳ <b>In Progress...</b>', 'HTML').id)
+            bot.send_message(chat_id, '⏳ <b>در حال انجام...</b>', 'HTML').id)
         days = int(call.data.split(":")[2])
         with GetDB() as db:
             users = crud.get_users(db)
             counter = 0
             file_name = f'new_expiry_users_{int(now.timestamp()*1000)}.txt'
             with open(file_name, 'w') as f:
-                f.write('USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n')
+                f.write('نام کاربری\tانقضا\tمصرف/سقف\tوضعیت\n')
                 for user in users:
                     try:
                         if user.expire and user.status not in [UserStatus.limited, UserStatus.expired]:
@@ -2019,26 +2020,26 @@ def confirm_user_command(call: types.CallbackQuery):
                             counter += 1
                             f.write(
                                 f'{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else "never"}\
+\t{datetime.fromtimestamp(user.expire) if user.expire else "هرگز"}\
 \t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else "Unlimited"}\
+/{readable_size(user.data_limit) if user.data_limit else "نامحدود"}\
 \t{user.status}\n')
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
             cleanup_messages(chat_id)
             bot.send_message(
                 chat_id,
-                f'✅ <b>{counter}/{len(users)} Users</b> Expiry Changes according to {days} Days',
+                f'✅ <b>{counter}/{len(users)} کاربر</b> تاریخ انقضا به اندازه {days} روز تغییر کرد',
                 'HTML',
                 reply_markup=BotKeyboard.main_menu())
             if TELEGRAM_LOGGER_CHANNEL_ID:
                 text = f"""\
 📅 <b>#Expiry_Change #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>According to:</b> <code>{days} Days</code>
-<b>Count:</b> <code>{counter}</code>
+<b>به مقدار:</b> <code>{days} روز</code>
+<b>تعداد:</b> <code>{counter}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 try:
                     bot.send_document(TELEGRAM_LOGGER_CHANNEL_ID, open(
                         file_name, 'rb'), caption=text, parse_mode='HTML')
@@ -2047,7 +2048,7 @@ def confirm_user_command(call: types.CallbackQuery):
                     pass
     elif data in ['inbound_add', 'inbound_remove']:
         bot.edit_message_text(
-            '⏳ <b>In Progress...</b>',
+            '⏳ <b>در حال انجام...</b>',
             call.message.chat.id,
             call.message.message_id,
             parse_mode="HTML")
@@ -2089,8 +2090,8 @@ def confirm_user_command(call: types.CallbackQuery):
                         unsuccessful += 1
 
             bot.edit_message_text(
-                f'✅ <b>{data[8:].title()}</b> <code>{inbound}</code> <b>Users Successfully</b>' +
-                (f'\n Unsuccessful: <code>{unsuccessful}</code>' if unsuccessful else ''),
+                f'✅ <b>{"افزودن" if data == "inbound_add" else "حذف"}</b> <code>{inbound}</code> <b>برای همه کاربران انجام شد</b>' +
+                (f'\n ناموفق: <code>{unsuccessful}</code>' if unsuccessful else ''),
                 call.message.chat.id,
                 call.message.message_id,
                 parse_mode="HTML",
@@ -2100,9 +2101,9 @@ def confirm_user_command(call: types.CallbackQuery):
                 text = f"""\
 ✏️ <b>#Modified #Inbound_{data[8:].title()} #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Inbound:</b> <code>{inbound}</code>
+<b>اینباند:</b> <code>{inbound}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 try:
                     bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
                 except ApiTelegramException:
@@ -2113,10 +2114,10 @@ def confirm_user_command(call: types.CallbackQuery):
         with GetDB() as db:
             db_user = crud.get_user(db, username)
             if not db_user:
-                return bot.answer_callback_query(call.id, text=f"User not found!", show_alert=True)
+                return bot.answer_callback_query(call.id, text=f"❌ کاربر پیدا نشد.", show_alert=True)
             db_user = crud.revoke_user_sub(db, db_user)
             user = UserResponse.model_validate(db_user)
-            bot.answer_callback_query(call.id, "✅ Subscription Successfully Revoked!")
+            bot.answer_callback_query(call.id, "✅ اشتراک با موفقیت باطل شد!")
             bot.edit_message_text(
                 get_user_info_text(db_user),
                 call.message.chat.id,
@@ -2128,13 +2129,100 @@ def confirm_user_command(call: types.CallbackQuery):
             text = f"""\
 🚫 <b>#Revoke_sub #From_Bot</b>
 ➖➖➖➖➖➖➖➖➖
-<b>Username:</b> <code>{username}</code>
+<b>نام کاربری:</b> <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>توسط :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:
                 pass
+
+
+def _search_view(query: str, page: int = 1):
+    with GetDB() as db:
+        users, total = crud.get_users(
+            db, search=query,
+            offset=(page - 1) * 10, limit=10,
+            sort=[crud.UsersSortingOptions["-created_at"]],
+            return_with_count=True)
+    total_pages = max(1, math.ceil(total / 10))
+    page = min(max(1, page), total_pages)
+    text = (f"🔍 نتایج جستجو برای: <code>{escape_html(query)}</code>\n"
+            f"👥 <b>{total}</b> کاربر پیدا شد — صفحه {page}/{total_pages}")
+    return text, BotKeyboard.search_results(users, page, total_pages), total
+
+
+@bot.callback_query_handler(cb_query_equals('search_user'), is_admin=True)
+def search_user_command(call: types.CallbackQuery):
+    bot.clear_step_handler_by_chat_id(call.message.chat.id)
+    msg = bot.edit_message_text(
+        '🔍 بخشی از نام کاربری یا یادداشت کاربر را بفرستید:',
+        call.message.chat.id,
+        call.message.message_id,
+        reply_markup=BotKeyboard.inline_cancel_action())
+    schedule_delete_message(call.message.chat.id, msg.id)
+    bot.register_next_step_handler(msg, search_user_step)
+
+
+def search_user_step(message: types.Message):
+    query = (message.text or '').strip()
+    schedule_delete_message(message.chat.id, message.message_id)
+    if not query:
+        wait_msg = bot.send_message(
+            message.chat.id,
+            '❌ عبارت جستجو خالی است. دوباره بفرستید:',
+            reply_markup=BotKeyboard.inline_cancel_action())
+        schedule_delete_message(message.chat.id, wait_msg.message_id)
+        return bot.register_next_step_handler(wait_msg, search_user_step)
+    mem_store.set(f'{message.chat.id}:search_query', query)
+    text, markup, total = _search_view(query, 1)
+    if not total:
+        cleanup_messages(message.chat.id)
+        return bot.send_message(
+            message.chat.id,
+            f'❌ کاربری با «{escape_html(query)}» پیدا نشد.',
+            parse_mode='HTML',
+            reply_markup=BotKeyboard.main_menu())
+    msg = bot.send_message(message.chat.id, text, parse_mode='HTML', reply_markup=markup)
+    schedule_delete_message(message.chat.id, msg.id)
+
+
+@bot.callback_query_handler(cb_query_startswith('search_page:'), is_admin=True)
+def search_page_command(call: types.CallbackQuery):
+    query = mem_store.get(f'{call.message.chat.id}:search_query')
+    if not query:
+        return bot.answer_callback_query(
+            call.id,
+            '❌ نتیجه جستجو منقضی شده است. دوباره جستجو کنید.',
+            show_alert=True)
+    page = int(call.data.split(':')[1])
+    text, markup, _ = _search_view(query, page)
+    bot.edit_message_text(
+        text,
+        call.message.chat.id,
+        call.message.message_id,
+        parse_mode='HTML',
+        reply_markup=markup)
+
+
+@bot.message_handler(commands=['search'], is_admin=True)
+def search_command(message: types.Message):
+    args = extract_arguments(message.text)
+    if not args:
+        return bot.reply_to(
+            message,
+            '🔍 نحوه استفاده: <code>/search بخشی-از-نام</code>\n'
+            'یا از دکمه «جستجوی کاربر» در منو استفاده کنید.',
+            parse_mode='HTML')
+    query = args.strip()
+    mem_store.set(f'{message.chat.id}:search_query', query)
+    text, markup, total = _search_view(query, 1)
+    if not total:
+        return bot.reply_to(
+            message,
+            f'❌ کاربری با «{escape_html(query)}» پیدا نشد.',
+            parse_mode='HTML')
+    bot.reply_to(message, text, parse_mode='HTML', reply_markup=markup)
 
 
 @bot.message_handler(commands=['user'], is_admin=True)
@@ -2143,8 +2231,9 @@ def search_user(message: types.Message):
     if not args:
         return bot.reply_to(
             message,
-            "❌ You must pass some usernames\n\n"
-            "<b>Usage:</b> <code>/user username1 username2</code>",
+            "❌ نام کاربری را وارد کنید\n\n"
+            "<b>نحوه استفاده:</b> <code>/user username1 username2</code>\n"
+            "برای جستجوی بخشی از نام، از <code>/search</code> استفاده کنید.",
             parse_mode="HTML"
         )
 
@@ -2153,12 +2242,35 @@ def search_user(message: types.Message):
     with GetDB() as db:
         for username in usernames:
             db_user = crud.get_user(db, username)
-            if not db_user:
-                bot.reply_to(message, f'❌ User «{username}» not found.')
+            if db_user:
+                user = UserResponse.model_validate(db_user)
+                bot.reply_to(
+                    message,
+                    get_user_info_text(db_user),
+                    parse_mode="html",
+                    reply_markup=BotKeyboard.user_menu(
+                        user_info={'status': user.status, 'username': user.username}))
                 continue
-            user = UserResponse.model_validate(db_user)
-            bot.reply_to(
-                message,
-                get_user_info_text(db_user),
-                parse_mode="html",
-                reply_markup=BotKeyboard.user_menu(user_info={'status': user.status, 'username': user.username}))
+            users, total = crud.get_users(
+                db, search=username, limit=10,
+                sort=[crud.UsersSortingOptions["-created_at"]],
+                return_with_count=True)
+            if not total:
+                bot.reply_to(message, f'❌ کاربر «{escape_html(username)}» پیدا نشد.', parse_mode='HTML')
+                continue
+            if total == 1:
+                user = UserResponse.model_validate(users[0])
+                bot.reply_to(
+                    message,
+                    get_user_info_text(users[0]),
+                    parse_mode="html",
+                    reply_markup=BotKeyboard.user_menu(
+                        user_info={'status': user.status, 'username': user.username}))
+            else:
+                mem_store.set(f'{message.chat.id}:search_query', username)
+                bot.reply_to(
+                    message,
+                    f'🔍 <b>{total}</b> کاربر با «{escape_html(username)}» پیدا شد:',
+                    parse_mode='HTML',
+                    reply_markup=BotKeyboard.search_results(
+                        users, 1, math.ceil(total / 10)))
