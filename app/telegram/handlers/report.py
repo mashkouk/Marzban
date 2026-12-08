@@ -11,7 +11,15 @@ from config import TELEGRAM_ADMIN_ID, TELEGRAM_LOGGER_CHANNEL_ID
 from telebot.formatting import escape_html
 from app.models.admin import Admin
 from app.models.user import UserDataLimitResetStrategy
-from app.telegram.utils.i18n import T
+from app.telegram.utils.i18n import T, get_default_lang, get_lang, set_current_lang
+
+
+def _use_language(admin: Admin = None):
+    """Build panel-triggered reports in the language of the acting admin."""
+    if admin is not None and getattr(admin, "telegram_id", None):
+        set_current_lang(get_lang(admin.telegram_id))
+    else:
+        set_current_lang(get_default_lang())
 
 
 def report(text: str, chat_id: int = None, parse_mode="html", keyboard=None):
@@ -39,6 +47,7 @@ def report_new_user(
         data_limit_reset_strategy: UserDataLimitResetStrategy,
         admin: Admin = None
 ):
+    _use_language(admin)
     text = T('''\
 🆕 <b>#Created</b>
 ➖➖➖➖➖➖➖➖➖
@@ -82,6 +91,7 @@ def report_user_modification(
         data_limit_reset_strategy: UserDataLimitResetStrategy,
         admin: Admin = None
 ):
+    _use_language(admin)
     text = T('''\
 ✏️ <b>#Modified</b>
 ➖➖➖➖➖➖➖➖➖
@@ -112,6 +122,7 @@ def report_user_modification(
 
 
 def report_user_deletion(username: str, by: str, admin: Admin = None):
+    _use_language(admin)
     text = T('''\
 🗑 <b>#Deleted</b>
 ➖➖➖➖➖➖➖➖➖
@@ -128,6 +139,7 @@ def report_user_deletion(username: str, by: str, admin: Admin = None):
 
 
 def report_status_change(username: str, status: str, admin: Admin = None):
+    _use_language(admin)
     _status = {
         'active': '✅ <b>#Activated</b>',
         'disabled': '❌ <b>#Disabled</b>',
@@ -148,6 +160,7 @@ def report_status_change(username: str, status: str, admin: Admin = None):
 
 
 def report_user_usage_reset(username: str, by: str, admin: Admin = None):
+    _use_language(admin)
     text = T("""  
 🔁 <b>#Reset</b>
 ➖➖➖➖➖➖➖➖➖
@@ -163,6 +176,7 @@ def report_user_usage_reset(username: str, by: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 def report_user_data_reset_by_next(user: User, admin: Admin = None):
+    _use_language(admin)
     text = T("""  
 🔁 <b>#AutoReset</b>
 ➖➖➖➖➖➖➖➖➖
@@ -179,6 +193,7 @@ def report_user_data_reset_by_next(user: User, admin: Admin = None):
 
 
 def report_user_subscription_revoked(username: str, by: str, admin: Admin = None):
+    _use_language(admin)
     text = T("""  
 🔁 <b>#Revoked</b>
 ➖➖➖➖➖➖➖➖➖
@@ -195,6 +210,7 @@ def report_user_subscription_revoked(username: str, by: str, admin: Admin = None
 
 
 def report_login(username: str, password: str, client_ip: str, status: str):
+    _use_language()
     text = T("""  
 🔐 <b>#Login</b>
 ➖➖➖➖➖➖➖➖➖
