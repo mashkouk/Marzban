@@ -1,4 +1,4 @@
-# ربات تلگرام مرزبان — فارسی + جستجوی کاربر
+# ربات تلگرام مرزبان — دوزبانه (فارسی/انگلیسی) + جستجوی کاربر
 
 این فورک فقط بخش ربات تلگرام (`app/telegram`) را تغییر داده است. پنل وب و هستهٔ Xray دست‌نخورده‌اند.
 
@@ -9,6 +9,20 @@
 - گزارش‌های کانال لاگ (`report.py`) برچسب فارسی دارند؛ هشتگ‌های انگلیسی (`#Created`، `#Deleted`، …) برای جستجوی راحت‌تر در کانال حفظ شدند.
 - نام وضعیت‌ها: فعال، منقضی، محدود، غیرفعال، در انتظار.
 - `Unlimited` و `Never` به «نامحدود» و «هرگز» تبدیل شدند.
+
+## دوزبانه (فارسی/انگلیسی)
+
+- هر ادمین با دکمهٔ **🌐 زبان / Language** در منوی اصلی بین فارسی و انگلیسی سوئیچ می‌کند.
+- انتخاب زبان هر چت در `/var/lib/marzban/telegram_lang.json` ذخیره می‌شود؛ پیش‌فرض فارسی است.
+- متن‌های فارسی به‌عنوان کلید ترجمه در کد می‌مانند و انگلیسی از
+  `app/telegram/utils/i18n_en.py` خوانده می‌شود.
+- یک middleware سبک در `app/telegram/__init__.py` زبان چت را برای هر update اعمال می‌کند.
+
+## کاربران آنلاین
+
+در «اطلاعات سیستم» خط **🟡 کاربران آنلاین (۲۴ ساعت)** اضافه شده است. منبع داده
+`crud.count_online_users(db, 24)` است؛ همان معیاری که پنل مرزبان در `/api/system`
+استفاده می‌کند (کاربرانی که در ۲۴ ساعت گذشته اتصال داشته‌اند).
 
 ## جستجوی کاربر
 
@@ -25,11 +39,15 @@
 فایل‌های تغییرکرده:
 
 ```
+app/telegram/__init__.py
 app/telegram/handlers/admin.py
 app/telegram/handlers/report.py
 app/telegram/handlers/user.py
+app/telegram/handlers/lang.py
 app/telegram/utils/keyboard.py
 app/telegram/utils/shared.py
+app/telegram/utils/i18n.py
+app/telegram/utils/i18n_en.py
 ```
 
 بعد از کپی این فایل‌ها روی نصب (در صورت mount بودن `app`) کانتینر مرزبان را ری‌استارت کنید:
@@ -37,3 +55,6 @@ app/telegram/utils/shared.py
 ```bash
 docker restart marzban-marzban-1
 ```
+
+اگر خطای `Middleware is not enabled` دیدید، یعنی `app/telegram/__init__.py` قدیمی است و
+باید فایل جدید جایگزین شود. این نسخه به **Python 3.12** نیاز دارد (تصاویر جدید مرزبان).

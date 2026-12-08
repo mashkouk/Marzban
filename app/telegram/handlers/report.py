@@ -11,6 +11,7 @@ from config import TELEGRAM_ADMIN_ID, TELEGRAM_LOGGER_CHANNEL_ID
 from telebot.formatting import escape_html
 from app.models.admin import Admin
 from app.models.user import UserDataLimitResetStrategy
+from app.telegram.utils.i18n import T
 
 
 def report(text: str, chat_id: int = None, parse_mode="html", keyboard=None):
@@ -38,7 +39,7 @@ def report_new_user(
         data_limit_reset_strategy: UserDataLimitResetStrategy,
         admin: Admin = None
 ):
-    text = '''\
+    text = T('''\
 🆕 <b>#Created</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری :</b> <code>{username}</code>
@@ -49,15 +50,15 @@ def report_new_user(
 <b>پلن بعدی :</b> <code>{next_plan}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>متعلق به :</b> <code>{belong_to}</code>
-<b>توسط :</b> <b>#{by}</b>'''.format(
+<b>توسط :</b> <b>#{by}</b>''').format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username),
-        data_limit=readable_size(data_limit) if data_limit else "نامحدود",
-        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "هرگز",
+        data_limit=readable_size(data_limit) if data_limit else T("نامحدود"),
+        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else T("هرگز"),
         proxies="" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies]),
         data_limit_reset_strategy=escape_html(data_limit_reset_strategy),
-        next_plan="دارد" if has_next_plan else "ندارد",
+        next_plan=T("دارد") if has_next_plan else T("ندارد"),
     )
 
     return report(
@@ -81,7 +82,7 @@ def report_user_modification(
         data_limit_reset_strategy: UserDataLimitResetStrategy,
         admin: Admin = None
 ):
-    text = '''\
+    text = T('''\
 ✏️ <b>#Modified</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری :</b> <code>{username}</code>
@@ -93,15 +94,15 @@ def report_user_modification(
 ➖➖➖➖➖➖➖➖➖
 <b>متعلق به :</b> <code>{belong_to}</code>
 <b>توسط :</b> <b>#{by}</b>\
-    '''.format(
+    ''').format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username),
-        data_limit=readable_size(data_limit) if data_limit else "نامحدود",
-        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "هرگز",
+        data_limit=readable_size(data_limit) if data_limit else T("نامحدود"),
+        expire_date=datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else T("هرگز"),
         protocols=', '.join([p for p in proxies]),
         data_limit_reset_strategy=escape_html(data_limit_reset_strategy),
-        next_plan="دارد" if has_next_plan else "ندارد",
+        next_plan=T("دارد") if has_next_plan else T("ندارد"),
     )
 
     return report(
@@ -111,14 +112,14 @@ def report_user_modification(
 
 
 def report_user_deletion(username: str, by: str, admin: Admin = None):
-    text = '''\
+    text = T('''\
 🗑 <b>#Deleted</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>متعلق به :</b> <code>{belong_to}</code>
 <b>توسط</b> : <b>#{by}</b>\
-    '''.format(
+    ''').format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username)
@@ -133,12 +134,12 @@ def report_status_change(username: str, status: str, admin: Admin = None):
         'limited': '🪫 <b>#Limited</b>',
         'expired': '🕔 <b>#Expired</b>'
     }
-    text = '''\
+    text = T('''\
 {status}
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
 <b>متعلق به :</b> <code>{belong_to}</code>\
-    '''.format(
+    ''').format(
         belong_to=escape_html(admin.username) if admin else None,
         username=escape_html(username),
         status=_status[status]
@@ -147,14 +148,14 @@ def report_status_change(username: str, status: str, admin: Admin = None):
 
 
 def report_user_usage_reset(username: str, by: str, admin: Admin = None):
-    text = """  
+    text = T("""  
 🔁 <b>#Reset</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>متعلق به :</b> <code>{belong_to}</code>
 <b>توسط</b> : <b>#{by}</b>\
-    """.format(
+    """).format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username)
@@ -162,30 +163,30 @@ def report_user_usage_reset(username: str, by: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 def report_user_data_reset_by_next(user: User, admin: Admin = None):
-    text = """  
+    text = T("""  
 🔁 <b>#AutoReset</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری :</b> <code>{username}</code>
 <b>سقف حجم :</b> <code>{data_limit}</code>
 <b>تاریخ انقضا :</b> <code>{expire_date}</code>
 ➖➖➖➖➖➖➖➖➖
-    """.format(
+    """).format(
         username=escape_html(user.username),
-        data_limit=readable_size(user.data_limit) if user.data_limit else "نامحدود",
-        expire_date=datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "هرگز",
+        data_limit=readable_size(user.data_limit) if user.data_limit else T("نامحدود"),
+        expire_date=datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else T("هرگز"),
     )
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
 def report_user_subscription_revoked(username: str, by: str, admin: Admin = None):
-    text = """  
+    text = T("""  
 🔁 <b>#Revoked</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>متعلق به :</b> <code>{belong_to}</code>
 <b>توسط</b> : <b>#{by}</b>\
-    """.format(
+    """).format(
         belong_to=escape_html(admin.username) if admin else None,
         by=escape_html(by),
         username=escape_html(username)
@@ -194,7 +195,7 @@ def report_user_subscription_revoked(username: str, by: str, admin: Admin = None
 
 
 def report_login(username: str, password: str, client_ip: str, status: str):
-    text = """  
+    text = T("""  
 🔐 <b>#Login</b>
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
@@ -202,7 +203,7 @@ def report_login(username: str, password: str, client_ip: str, status: str):
 <b>IP کلاینت </b>: <code>{client_ip}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>وضعیت ورود </b>: <code>{status}</code>  
-    """.format(
+    """).format(
         username=escape_html(username),
         password=escape_html(password),
         status=escape_html(status),

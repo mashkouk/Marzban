@@ -8,10 +8,11 @@ from telebot import TeleBot, apihelper
 
 bot = None
 if TELEGRAM_API_TOKEN:
+    apihelper.ENABLE_MIDDLEWARE = True
     apihelper.proxy = {'http': TELEGRAM_PROXY_URL, 'https': TELEGRAM_PROXY_URL}
     bot = TeleBot(TELEGRAM_API_TOKEN)
 
-handler_names = ["admin", "report", "user"]
+handler_names = ["admin", "report", "user", "lang"]
 
 @app.on_event("startup")
 def start_bot():
@@ -23,6 +24,16 @@ def start_bot():
 
         from app.telegram import utils # setup custom handlers
         utils.setup()
+
+        from app.telegram.utils.i18n import get_lang, set_current_lang
+
+        @bot.middleware_handler(update_types=['message', 'callback_query'])
+        def apply_chat_language(bot_instance, update):
+            chat = getattr(update, 'chat', None)
+            if chat is None:
+                chat = getattr(getattr(update, 'message', None), 'chat', None)
+            if chat is not None:
+                set_current_lang(get_lang(chat.id))
 
         thread = Thread(target=bot.infinity_polling, daemon=True)
         thread.start()

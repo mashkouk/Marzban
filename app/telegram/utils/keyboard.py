@@ -7,6 +7,7 @@ from telebot import types  # noqa
 from app import xray
 from app.telegram.utils.shared import status_names, statuses
 from app.utils.system import readable_size
+from app.telegram.utils.i18n import T
 
 
 def chunk_dict(data: dict, size: int = 2):
@@ -21,36 +22,38 @@ class BotKeyboard:
     def main_menu():
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
-            types.InlineKeyboardButton(text='🔁 اطلاعات سیستم', callback_data='system'),
-            types.InlineKeyboardButton(text='♻️ ری‌استارت Xray', callback_data='restart'))
+            types.InlineKeyboardButton(text=T('🔁 اطلاعات سیستم'), callback_data='system'),
+            types.InlineKeyboardButton(text=T('♻️ ری‌استارت Xray'), callback_data='restart'))
         keyboard.add(
-            types.InlineKeyboardButton(text='👥 کاربران', callback_data='users:1'),
-            types.InlineKeyboardButton(text='🔍 جستجوی کاربر', callback_data='search_user'))
+            types.InlineKeyboardButton(text=T('👥 کاربران'), callback_data='users:1'),
+            types.InlineKeyboardButton(text=T('🔍 جستجوی کاربر'), callback_data='search_user'))
         keyboard.add(
-            types.InlineKeyboardButton(text='✏️ ویرایش گروهی کاربران', callback_data='edit_all'))
+            types.InlineKeyboardButton(text=T('✏️ ویرایش گروهی کاربران'), callback_data='edit_all'))
         keyboard.add(
-            types.InlineKeyboardButton(text='➕ ساخت کاربر از قالب', callback_data='template_add_user'))
+            types.InlineKeyboardButton(text=T('➕ ساخت کاربر از قالب'), callback_data='template_add_user'))
         keyboard.add(
-            types.InlineKeyboardButton(text='➕ ساخت گروهی از قالب', callback_data='template_add_bulk_user'))
+            types.InlineKeyboardButton(text=T('➕ ساخت گروهی از قالب'), callback_data='template_add_bulk_user'))
         keyboard.add(
-            types.InlineKeyboardButton(text='➕ ساخت کاربر', callback_data='add_user'))
+            types.InlineKeyboardButton(text=T('➕ ساخت کاربر'), callback_data='add_user'))
         keyboard.add(
-            types.InlineKeyboardButton(text='➕ ساخت گروهی کاربر', callback_data='add_bulk_user'))
+            types.InlineKeyboardButton(text=T('➕ ساخت گروهی کاربر'), callback_data='add_bulk_user'))
+        keyboard.add(
+            types.InlineKeyboardButton(text=T('🌐 زبان / Language'), callback_data='lang'))
         return keyboard
 
     @staticmethod
     def edit_all_menu():
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
-            types.InlineKeyboardButton(text='🗑 حذف منقضی‌ها', callback_data='delete_expired'),
-            types.InlineKeyboardButton(text='🗑 حذف محدودها', callback_data='delete_limited'))
+            types.InlineKeyboardButton(text=T('🗑 حذف منقضی‌ها'), callback_data='delete_expired'),
+            types.InlineKeyboardButton(text=T('🗑 حذف محدودها'), callback_data='delete_limited'))
         keyboard.add(
-            types.InlineKeyboardButton(text='🔋 حجم (➕|➖)', callback_data='add_data'),
-            types.InlineKeyboardButton(text='📅 زمان (➕|➖)', callback_data='add_time'))
+            types.InlineKeyboardButton(text=T('🔋 حجم (➕|➖)'), callback_data='add_data'),
+            types.InlineKeyboardButton(text=T('📅 زمان (➕|➖)'), callback_data='add_time'))
         keyboard.add(
-            types.InlineKeyboardButton(text='➕ افزودن اینباند', callback_data='inbound_add'),
-            types.InlineKeyboardButton(text='➖ حذف اینباند', callback_data='inbound_remove'))
-        keyboard.add(types.InlineKeyboardButton(text='🔙 بازگشت', callback_data='cancel'))
+            types.InlineKeyboardButton(text=T('➕ افزودن اینباند'), callback_data='inbound_add'),
+            types.InlineKeyboardButton(text=T('➖ حذف اینباند'), callback_data='inbound_remove'))
+        keyboard.add(types.InlineKeyboardButton(text=T('🔙 بازگشت'), callback_data='cancel'))
         return keyboard
 
     @staticmethod
@@ -58,7 +61,7 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         for inbound in inbounds:
             keyboard.add(types.InlineKeyboardButton(text=inbound, callback_data=f'confirm_{action}:{inbound}'))
-        keyboard.add(types.InlineKeyboardButton(text='🔙 بازگشت', callback_data='cancel'))
+        keyboard.add(types.InlineKeyboardButton(text=T('🔙 بازگشت'), callback_data='cancel'))
         return keyboard
 
     @staticmethod
@@ -76,7 +79,7 @@ class BotKeyboard:
 
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔙 بازگشت',
+                text=T('🔙 بازگشت'),
                 callback_data=f'user:{username}' if username else 'cancel'))
         return keyboard
 
@@ -85,10 +88,10 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
 
         keyboard.add(types.InlineKeyboardButton(
-            text='🔡 نام کاربری تصادفی',
+            text=T('🔡 نام کاربری تصادفی'),
             callback_data=f'random:{template_id}'))
         keyboard.add(types.InlineKeyboardButton(
-            text='🔙 انصراف',
+            text=T('🔙 انصراف'),
             callback_data='cancel'))
         return keyboard
 
@@ -97,42 +100,42 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
-                text='❌ غیرفعال کردن' if user_info['status'] == 'active' else '✅ فعال کردن',
+                text=T('❌ غیرفعال کردن') if user_info['status'] == 'active' else T('✅ فعال کردن'),
                 callback_data=f"{'suspend' if user_info['status'] == 'active' else 'activate'}:{user_info['username']}"
             ),
             types.InlineKeyboardButton(
-                text='🗑 حذف',
+                text=T('🗑 حذف'),
                 callback_data=f"delete:{user_info['username']}"
             ),
         )
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🚫 ابطال اشتراک',
+                text=T('🚫 ابطال اشتراک'),
                 callback_data=f"revoke_sub:{user_info['username']}"),
             types.InlineKeyboardButton(
-                text='✏️ ویرایش',
+                text=T('✏️ ویرایش'),
                 callback_data=f"edit:{user_info['username']}"))
         keyboard.add(
             types.InlineKeyboardButton(
-                text='📝 ویرایش یادداشت',
+                text=T('📝 ویرایش یادداشت'),
                 callback_data=f"edit_note:{user_info['username']}"),
             types.InlineKeyboardButton(
-                text='📡 لینک‌ها',
+                text=T('📡 لینک‌ها'),
                 callback_data=f"links:{user_info['username']}"))
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔁 صفر کردن مصرف',
+                text=T('🔁 صفر کردن مصرف'),
                 callback_data=f"reset_usage:{user_info['username']}"
             ),
             types.InlineKeyboardButton(
-                text='🔋 شارژ',
+                text=T('🔋 شارژ'),
                 callback_data=f"charge:{user_info['username']}"
             )
         )
         if with_back:
             keyboard.add(
                 types.InlineKeyboardButton(
-                    text='🔙 بازگشت',
+                    text=T('🔙 بازگشت'),
                     callback_data=f'users:{page}'
                 )
             )
@@ -144,17 +147,17 @@ class BotKeyboard:
 
         keyboard.add(
             types.InlineKeyboardButton(
-                text="🟢 فعال",
+                text=T("🟢 فعال"),
                 callback_data='status:active'
             ),
             types.InlineKeyboardButton(
-                text="🟣 در انتظار",
+                text=T("🟣 در انتظار"),
                 callback_data='status:onhold'
             )
         )
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔙 بازگشت',
+                text=T('🔙 بازگشت'),
                 callback_data='cancel'
             )
         )
@@ -166,17 +169,17 @@ class BotKeyboard:
 
         keyboard.add(
             types.InlineKeyboardButton(
-                text="🖼 QR کانفیگ‌ها",
+                text=T("🖼 QR کانفیگ‌ها"),
                 callback_data=f'genqr:configs:{username}'
             ),
             types.InlineKeyboardButton(
-                text="🚀 QR اشتراک",
+                text=T("🚀 QR اشتراک"),
                 callback_data=f'genqr:sub:{username}'
             )
         )
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔙 بازگشت',
+                text=T('🔙 بازگشت'),
                 callback_data=f'user:{username}'
             )
         )
@@ -187,7 +190,7 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         if sub_url[:4] == 'http':
             keyboard.add(types.InlineKeyboardButton(
-                text='🚀 صفحه اشتراک',
+                text=T('🚀 صفحه اشتراک'),
                 url=sub_url))
         return keyboard
 
@@ -196,11 +199,11 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
-                text='بله',
+                text=T('بله'),
                 callback_data=f"confirm:{action}:{username}"
             ),
             types.InlineKeyboardButton(
-                text='خیر',
+                text=T('خیر'),
                 callback_data=f"cancel"
             )
         )
@@ -211,16 +214,16 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔰 افزودن به مقدار فعلی',
+                text=T('🔰 افزودن به مقدار فعلی'),
                 callback_data=f"confirm:charge_add:{username}:{template_id}"
             ),
             types.InlineKeyboardButton(
-                text='♻️ بازنشانی',
+                text=T('♻️ بازنشانی'),
                 callback_data=f"confirm:charge_reset:{username}:{template_id}"
             ))
         keyboard.add(
             types.InlineKeyboardButton(
-                text="انصراف",
+                text=T("انصراف"),
                 callback_data=f'user:{username}'
             )
         )
@@ -231,7 +234,7 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
-                text="🔙 انصراف",
+                text=T("🔙 انصراف"),
                 callback_data=callback_data
             )
         )
@@ -258,20 +261,20 @@ class BotKeyboard:
             if page > 1:
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text="⬅️ قبلی",
+                        text=T("⬅️ قبلی"),
                         callback_data=f'users:{page - 1}'
                     )
                 )
             if page < total_pages:
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text="بعدی ➡️",
+                        text=T("بعدی ➡️"),
                         callback_data=f'users:{page + 1}'
                     )
                 )
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔙 بازگشت',
+                text=T('🔙 بازگشت'),
                 callback_data='cancel'
             )
         )
@@ -289,14 +292,14 @@ class BotKeyboard:
             row = []
             if page > 1:
                 row.append(types.InlineKeyboardButton(
-                    text="⬅️ قبلی", callback_data=f'search_page:{page - 1}'))
+                    text=T("⬅️ قبلی"), callback_data=f'search_page:{page - 1}'))
             if page < total_pages:
                 row.append(types.InlineKeyboardButton(
-                    text="بعدی ➡️", callback_data=f'search_page:{page + 1}'))
+                    text=T("بعدی ➡️"), callback_data=f'search_page:{page + 1}'))
             keyboard.row(*row)
         keyboard.add(
             types.InlineKeyboardButton(
-                text='🔙 بازگشت',
+                text=T('🔙 بازگشت'),
                 callback_data='cancel'
             )
         )
@@ -315,45 +318,45 @@ class BotKeyboard:
         keyboard = types.InlineKeyboardMarkup()
 
         if action == "edit":
-            keyboard.add(types.InlineKeyboardButton(text="⚠️ سقف حجم:", callback_data=f"help_edit"))
+            keyboard.add(types.InlineKeyboardButton(text=T("⚠️ سقف حجم:"), callback_data=f"help_edit"))
             keyboard.add(
                 types.InlineKeyboardButton(
-                    text=f"{readable_size(data_limit) if data_limit else 'نامحدود'}",
+                    text=f"{readable_size(data_limit) if data_limit else T('نامحدود')}",
                     callback_data=f"help_edit"
                 ),
-                types.InlineKeyboardButton(text="✏️ ویرایش", callback_data=f"edit_user:{username}:data"))
+                types.InlineKeyboardButton(text=T("✏️ ویرایش"), callback_data=f"edit_user:{username}:data"))
             if expire_on_hold_duration:
-                keyboard.add(types.InlineKeyboardButton(text="⏳ مدت:", callback_data=f"edit_user:{username}:expire"))
+                keyboard.add(types.InlineKeyboardButton(text=T("⏳ مدت:"), callback_data=f"edit_user:{username}:expire"))
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text=f"{int(expire_on_hold_duration / 24 / 60 / 60)} روز",
+                        text=T('{} روز').format(int(expire_on_hold_duration / 24 / 60 / 60)),
                         callback_data=f"edit_user:{username}:expire"
                     ),
-                    types.InlineKeyboardButton(text="✏️ ویرایش", callback_data=f"edit_user:{username}:expire"))
+                    types.InlineKeyboardButton(text=T("✏️ ویرایش"), callback_data=f"edit_user:{username}:expire"))
 
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text="🌀 فعال‌سازی خودکار در:",
+                        text=T("🌀 فعال‌سازی خودکار در:"),
                         callback_data=f"edit_user:{username}:expire_on_hold_timeout"
                     )
                 )
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text=f"{expire_on_hold_timeout.strftime('%Y-%m-%d') if expire_on_hold_timeout else 'هرگز'}",
+                        text=f"{expire_on_hold_timeout.strftime('%Y-%m-%d') if expire_on_hold_timeout else T('هرگز')}",
                         callback_data=f"edit_user:{username}:expire_on_hold_timeout"),
                     types.InlineKeyboardButton(
-                        text="✏️ ویرایش",
+                        text=T("✏️ ویرایش"),
                         callback_data=f"edit_user:{username}:expire_on_hold_timeout"
                     )
                 )
             else:
-                keyboard.add(types.InlineKeyboardButton(text="📅 تاریخ انقضا:", callback_data=f"help_edit"))
+                keyboard.add(types.InlineKeyboardButton(text=T("📅 تاریخ انقضا:"), callback_data=f"help_edit"))
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text=f"{expire_date.strftime('%Y-%m-%d') if expire_date else 'هرگز'}",
+                        text=f"{expire_date.strftime('%Y-%m-%d') if expire_date else T('هرگز')}",
                         callback_data=f"help_edit"
                     ),
-                    types.InlineKeyboardButton(text="✏️ ویرایش", callback_data=f"edit_user:{username}:expire"))
+                    types.InlineKeyboardButton(text=T("✏️ ویرایش"), callback_data=f"edit_user:{username}:expire"))
 
         if action != 'create_from_template':
             for protocol, inbounds in xray.config.inbounds_by_protocol.items():
@@ -374,13 +377,13 @@ class BotKeyboard:
 
         keyboard.add(
             types.InlineKeyboardButton(
-                text='✅ تأیید',
+                text=T('✅ تأیید'),
                 callback_data='confirm:edit_user' if action == "edit" else 'confirm:add_user'
             )
         )
         keyboard.add(
             types.InlineKeyboardButton(
-                text='انصراف',
+                text=T('انصراف'),
                 callback_data=f'user:{username}' if action == "edit" else 'cancel'
             )
         )
