@@ -53,7 +53,7 @@ def get_system_info():
         total_users = crud.get_users_count(db)
         active_users = crud.get_users_count(db, UserStatus.active)
         onhold_users = crud.get_users_count(db, UserStatus.on_hold)
-        online_users = crud.count_online_users(db, 24)
+        online_users = crud.count_online_users(db, 1 / 60)
     return T("""\
 🎛 <b>هسته‌های CPU</b>: <code>{cpu_cores}</code>
 🖥 <b>مصرف CPU</b>: <code>{cpu_percent}%</code>
@@ -68,7 +68,7 @@ def get_system_info():
 ➖➖➖➖➖➖➖
 👥 <b>کل کاربران</b>: <code>{total_users}</code>
 🟢 <b>کاربران فعال</b>: <code>{active_users}</code>
-🟡 <b>کاربران آنلاین (۲۴ ساعت)</b>: <code>{online_users}</code>
+🟡 <b>کاربران آنلاین (۱ دقیقه)</b>: <code>{online_users}</code>
 🟣 <b>در انتظار</b>: <code>{onhold_users}</code>
 🔴 <b>غیرفعال/منقضی</b>: <code>{deactivate_users}</code>
 ➖➖➖➖➖➖➖
