@@ -10,8 +10,9 @@ from app.utils.system import readable_size
 from config import TELEGRAM_ADMIN_ID, TELEGRAM_LOGGER_CHANNEL_ID
 from telebot.formatting import escape_html
 from app.models.admin import Admin
-from app.models.user import UserDataLimitResetStrategy
+from app.models.user import UserDataLimitResetStrategy, UserResponse
 from app.telegram.utils.i18n import T, get_default_lang, get_lang, set_current_lang
+from app.telegram.utils.shared import get_user_status_details
 
 
 def _use_language(admin: Admin = None):
@@ -138,7 +139,7 @@ def report_user_deletion(username: str, by: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_status_change(username: str, status: str, admin: Admin = None):
+def report_status_change(username: str, status: str, admin: Admin = None, user: UserResponse = None):
     _use_language(admin)
     _status = {
         'active': '✅ <b>#Activated</b>',
@@ -146,14 +147,23 @@ def report_status_change(username: str, status: str, admin: Admin = None):
         'limited': '🪫 <b>#Limited</b>',
         'expired': '🕔 <b>#Expired</b>'
     }
-    text = T('''\
+    details = get_user_status_details(user, include_activation=(status == 'active'))
+    template = '''\
+{status}
+➖➖➖➖➖➖➖➖➖
+<b>نام کاربری</b> : <code>{username}</code>
+{details}
+<b>متعلق به :</b> <code>{belong_to}</code>\
+    ''' if details else '''\
 {status}
 ➖➖➖➖➖➖➖➖➖
 <b>نام کاربری</b> : <code>{username}</code>
 <b>متعلق به :</b> <code>{belong_to}</code>\
-    ''').format(
+    '''
+    text = T(template).format(
         belong_to=escape_html(admin.username) if admin else None,
         username=escape_html(username),
+        details=details,
         status=_status[status]
     )
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)

@@ -34,6 +34,7 @@ from app.telegram.utils.shared import (
     status_names,
     get_template_info_text,
     get_user_info_text,
+    get_user_status_details,
     statuses,
     time_to_string
 )
@@ -1498,7 +1499,8 @@ def confirm_user_command(call: types.CallbackQuery):
                 parse_mode='HTML',
                 reply_markup=BotKeyboard.user_menu(user_info={'status': 'active', 'username': db_user.username}))
         if TELEGRAM_LOGGER_CHANNEL_ID:
-            text = T('✅ <b>#Activated  #From_Bot</b>\n➖➖➖➖➖➖➖➖➖\n<b>نام کاربری</b> : <code>{}</code>\n➖➖➖➖➖➖➖➖➖\n<b>توسط :</b> <a href="tg://user?id={}">{}</a>').format(username, chat_id, full_name)
+            details = get_user_status_details(db_user, include_activation=True)
+            text = T('✅ <b>#Activated  #From_Bot</b>\n➖➖➖➖➖➖➖➖➖\n<b>نام کاربری</b> : <code>{}</code>\n{}\n➖➖➖➖➖➖➖➖➖\n<b>توسط :</b> <a href="tg://user?id={}">{}</a>').format(username, details, chat_id, full_name)
             try:
                 bot.send_message(TELEGRAM_LOGGER_CHANNEL_ID, text, 'HTML')
             except ApiTelegramException:

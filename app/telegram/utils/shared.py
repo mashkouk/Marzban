@@ -2,6 +2,7 @@ import re
 from datetime import datetime as dt
 
 from dateutil.relativedelta import relativedelta
+from telebot.formatting import escape_html
 
 from app.models.user import User, UserResponse, UserStatus
 from app.models.user_template import UserTemplate
@@ -60,6 +61,45 @@ def time_to_string(time: dt):
             return T('حدود <code>{}</code> دقیقه دیگر').format(minutes)
         else:
             return T("خیلی زود")
+
+
+def get_user_status_details(user, include_activation: bool = False) -> str:
+    """Extra details shown in account status notifications and log messages."""
+    if user is None:
+        return ""
+    data_limit = readable_size(user.data_limit) if user.data_limit else T("نامحدود")
+    used_traffic = readable_size(user.used_traffic) if getattr(user, "used_traffic", None) else readable_size(0)
+    if getattr(user, "expire", None):
+        expire = user.expire
+        expire_ts = expire.timestamp() if isinstance(expire, dt) else expire
+        expire_date = dt.fromtimestamp(expire_ts).strftime("%Y-%m-%d %H:%M")
+    else:
+        expire_date = T("هرگز")
+    proxies = getattr(user, "proxies", None) or {}
+    if isinstance(proxies, dict):
+        protocol_names = list(proxies.keys())
+    else:
+        protocol_names = [getattr(proxy, "type", proxy) for proxy in proxies]
+    protocols = ", ".join(
+        escape_html(str(getattr(name, "value", name))) for name in protocol_names
+    ) or "-"
+    user_agent = getattr(user, "sub_last_user_agent", None)
+    app = escape_html(user_agent) if user_agent else "-"
+    lines = []
+    if include_activation:
+        lines.append(
+            T("🕒 <b>زمان فعال‌سازی :</b> <code>{}</code>").format(
+                dt.now().strftime("%Y-%m-%d %H:%M")
+            )
+        )
+    lines.extend([
+        T("📶 <b>سقف حجم :</b> <code>{}</code>").format(data_limit),
+        T("📊 <b>حجم مصرف‌شده :</b> <code>{}</code>").format(used_traffic),
+        T("📅 <b>تاریخ انقضا :</b> <code>{}</code>").format(expire_date),
+        T("🔌 <b>پروتکل‌ها :</b> <code>{}</code>").format(protocols),
+        T("📱 <b>برنامه (کلاینت) :</b> <code>{}</code>").format(app),
+    ])
+    return "\n".join(lines)
 
 
 def get_user_info_text(db_user: User) -> str:

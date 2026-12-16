@@ -31,7 +31,7 @@ def status_change(
         username: str, status: UserStatus, user: UserResponse, user_admin: Admin = None, by: Admin = None) -> None:
     if NOTIFY_STATUS_CHANGE:
         try:
-            telegram.report_status_change(username, status, user_admin)
+            telegram.report_status_change(username, status, user_admin, user=user)
         except Exception:
             pass
         if status == UserStatus.limited:
