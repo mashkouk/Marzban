@@ -25,20 +25,16 @@ class BotKeyboard:
             types.InlineKeyboardButton(text=T('🔁 اطلاعات سیستم'), callback_data='system'),
             types.InlineKeyboardButton(text=T('♻️ ری‌استارت Xray'), callback_data='restart'))
         keyboard.add(
+            types.InlineKeyboardButton(text=T('🔄 ری‌استارت پنل'), callback_data='restart_panel'),
+            types.InlineKeyboardButton(text=T('🌐 زبان / Language'), callback_data='lang'))
+        keyboard.add(
             types.InlineKeyboardButton(text=T('👥 کاربران'), callback_data='users:1'),
             types.InlineKeyboardButton(text=T('🔍 جستجوی کاربر'), callback_data='search_user'))
         keyboard.add(
-            types.InlineKeyboardButton(text=T('✏️ ویرایش گروهی کاربران'), callback_data='edit_all'))
-        keyboard.add(
-            types.InlineKeyboardButton(text=T('➕ ساخت کاربر از قالب'), callback_data='template_add_user'))
-        keyboard.add(
-            types.InlineKeyboardButton(text=T('➕ ساخت گروهی از قالب'), callback_data='template_add_bulk_user'))
-        keyboard.add(
+            types.InlineKeyboardButton(text=T('✏️ ویرایش گروهی کاربران'), callback_data='edit_all'),
             types.InlineKeyboardButton(text=T('➕ ساخت کاربر'), callback_data='add_user'))
         keyboard.add(
             types.InlineKeyboardButton(text=T('➕ ساخت گروهی کاربر'), callback_data='add_bulk_user'))
-        keyboard.add(
-            types.InlineKeyboardButton(text=T('🌐 زبان / Language'), callback_data='lang'))
         return keyboard
 
     @staticmethod

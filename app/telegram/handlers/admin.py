@@ -4,7 +4,11 @@ import math
 import os
 import random
 import re
+import shutil
+import signal
 import string
+import subprocess
+import threading
 from datetime import datetime
 
 import qrcode
@@ -143,6 +147,16 @@ def restart_command(call: types.CallbackQuery):
         call.message.chat.id,
         call.message.message_id,
         reply_markup=BotKeyboard.confirm_action(action='restart')
+    )
+
+
+@bot.callback_query_handler(cb_query_equals('restart_panel'), is_admin=True)
+def restart_panel_command(call: types.CallbackQuery):
+    bot.edit_message_text(
+        T('⚠️ مطمئن هستید؟ این کار پنل مرزبان را ری‌استارت می‌کند.'),
+        call.message.chat.id,
+        call.message.message_id,
+        reply_markup=BotKeyboard.confirm_action(action='restart_panel')
     )
 
 
@@ -1538,6 +1552,59 @@ def confirm_user_command(call: types.CallbackQuery):
             m.chat.id, m.message_id,
             reply_markup=BotKeyboard.main_menu()
         )
+
+    elif data == 'restart_panel':
+        m = bot.edit_message_text(
+            T('🔄 در حال ری‌استارت پنل مرزبان...'),
+            call.message.chat.id, call.message.message_id)
+        command = shutil.which('marzban') or shutil.which('marzbar')
+        if command:
+            args = [command, 'restart', '-n']
+            if not os.path.basename(command).startswith('marzban'):
+                args = [command, 'restart']
+            try:
+                process = subprocess.Popen(
+                    args,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+
+                def _finish_restart():
+                    success = False
+                    try:
+                        success = process.wait() == 0
+                    except Exception:
+                        pass
+                    try:
+                        bot.edit_message_text(
+                            T('✅ پنل مرزبان با موفقیت ری‌استارت شد.') if success
+                            else T('❌ ری‌استارت پنل ناموفق بود.'),
+                            m.chat.id, m.message_id,
+                            reply_markup=BotKeyboard.main_menu())
+                    except ApiTelegramException:
+                        pass
+                    except Exception:
+                        pass
+
+                threading.Thread(target=_finish_restart, daemon=True).start()
+            except OSError:
+                bot.edit_message_text(
+                    T('❌ ری‌استارت پنل ناموفق بود.'),
+                    m.chat.id, m.message_id,
+                    reply_markup=BotKeyboard.main_menu())
+        elif os.path.exists('/.dockerenv'):
+            # The bot runs inside the Marzban container without Docker CLI;
+            # signal uvicorn to exit so Docker's restart policy brings it back.
+            threading.Timer(
+                1.5, lambda: os.kill(os.getpid(), signal.SIGTERM)
+            ).start()
+        else:
+            bot.edit_message_text(
+                T('❌ دستور marzban برای ری‌استارت پیدا نشد.'),
+                m.chat.id, m.message_id,
+                reply_markup=BotKeyboard.main_menu())
 
     elif data in ['charge_add', 'charge_reset']:
         _, _, username, template_id = call.data.split(":")

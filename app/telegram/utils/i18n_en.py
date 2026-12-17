@@ -209,4 +209,10 @@ TRANSLATIONS = {
     '🔌 <b>پروتکل\u200cها :</b> <code>{}</code>': '🔌 <b>Protocols :</b> <code>{}</code>',
     '📱 <b>برنامه (کلاینت) :</b> <code>{}</code>': '📱 <b>App (client) :</b> <code>{}</code>',
     '{status}\n➖➖➖➖➖➖➖➖➖\n<b>نام کاربری</b> : <code>{username}</code>\n{details}\n<b>متعلق به :</b> <code>{belong_to}</code>    ': '{status}\n➖➖➖➖➖➖➖➖➖\n<b>Username</b> : <code>{username}</code>\n{details}\n<b>Belongs to:</b> <code>{belong_to}</code>',
+    '🔄 ری\u200cاستارت پنل': '🔄 Restart panel',
+    '⚠️ مطمئن هستید؟ این کار پنل مرزبان را ری\u200cاستارت می\u200cکند.': '⚠️ Are you sure? This will restart the Marzban panel.',
+    '🔄 در حال ری\u200cاستارت پنل مرزبان...': '🔄 Restarting the Marzban panel...',
+    '✅ پنل مرزبان با موفقیت ری\u200cاستارت شد.': '✅ Marzban panel restarted successfully.',
+    '❌ ری\u200cاستارت پنل ناموفق بود.': '❌ Panel restart failed.',
+    '❌ دستور marzban برای ری\u200cاستارت پیدا نشد.': '❌ The marzban restart command was not found.',
 }
