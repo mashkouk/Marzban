@@ -445,6 +445,7 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
     Returns:
         User: The updated user object.
     """
+    was_on_hold = dbuser.status == UserStatus.on_hold
     added_proxies: Dict[ProxyTypes, Proxy] = {}
     if modify.proxies:
         for proxy_type, settings in modify.proxies.items():
@@ -514,6 +515,12 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
 
     if modify.on_hold_expire_duration is not None:
         dbuser.on_hold_expire_duration = modify.on_hold_expire_duration
+
+    if was_on_hold and dbuser.status == UserStatus.active:
+        if modify.expire is None and dbuser.on_hold_expire_duration is not None:
+            dbuser.expire = int(datetime.utcnow().timestamp()) + dbuser.on_hold_expire_duration
+        dbuser.on_hold_expire_duration = None
+        dbuser.on_hold_timeout = None
 
     if modify.next_plan is not None:
         dbuser.next_plan = NextPlan(
@@ -855,6 +862,31 @@ def start_user_expire(db: Session, dbuser: User) -> User:
     """
     expire = int(datetime.utcnow().timestamp()) + dbuser.on_hold_expire_duration
     dbuser.expire = expire
+    dbuser.on_hold_expire_duration = None
+    dbuser.on_hold_timeout = None
+    db.commit()
+    db.refresh(dbuser)
+    return dbuser
+
+
+def activate_on_hold_user(db: Session, dbuser: User) -> User:
+    """
+    Activates an on_hold user and starts the expiration timer in one commit.
+
+    Args:
+        db (Session): Database session.
+        dbuser (User): The on_hold user to activate.
+
+    Returns:
+        User: The updated user object.
+    """
+    if dbuser.on_hold_expire_duration is None:
+        raise ValueError("User cannot be activated without on_hold_expire_duration.")
+
+    now = datetime.utcnow()
+    dbuser.expire = int(now.timestamp()) + dbuser.on_hold_expire_duration
+    dbuser.status = UserStatus.active
+    dbuser.last_status_change = now
     dbuser.on_hold_expire_duration = None
     dbuser.on_hold_timeout = None
     db.commit()

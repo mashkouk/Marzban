@@ -1,11 +1,13 @@
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import logger, scheduler, xray
-from app.db import (GetDB, get_notification_reminder, get_users,
-                    start_user_expire, update_user_status, reset_user_by_next)
+from app.db import (GetDB, activate_on_hold_user, get_notification_reminder, get_users,
+                    update_user_status, reset_user_by_next)
 from app.models.user import ReminderType, UserResponse, UserStatus
 from app.utils import report
 from app.utils.helpers import (calculate_expiration_days,
@@ -51,7 +53,7 @@ def reset_user_by_next_report(db: Session, user: "User"):
     report.user_data_reset_by_next(user=UserResponse.model_validate(user), user_admin=user.admin)
 
 
-def review():
+def _review():
     now = datetime.utcnow()
     now_ts = now.timestamp()
     with GetDB() as db:
@@ -106,13 +108,42 @@ def review():
             else:
                 continue
 
-            update_user_status(db, user, status)
-            start_user_expire(db, user)
+            if user.on_hold_expire_duration is None:
+                logger.warning(
+                    f"User \"{user.username}\" is on_hold without on_hold_expire_duration; skipping activation"
+                )
+                continue
 
-            report.status_change(username=user.username, status=status,
+            activate_on_hold_user(db, user)
+
+            report.status_change(username=user.username, status=user.status,
                                  user=UserResponse.model_validate(user), user_admin=user.admin)
 
-            logger.info(f"User \"{user.username}\" status changed to {status}")
+            logger.info(f"User \"{user.username}\" status changed to {user.status}")
+
+
+REVIEW_MAX_DB_RETRIES = 3
+REVIEW_RETRYABLE_DB_ERRORS = (1020, 1213)
+
+
+def _is_retryable_db_error(exc: OperationalError) -> bool:
+    args = getattr(getattr(exc, "orig", None), "args", ())
+    return bool(args) and args[0] in REVIEW_RETRYABLE_DB_ERRORS
+
+
+def review():
+    for attempt in range(1, REVIEW_MAX_DB_RETRIES + 1):
+        try:
+            _review()
+            return
+        except OperationalError as exc:
+            if not _is_retryable_db_error(exc) or attempt == REVIEW_MAX_DB_RETRIES:
+                raise
+            logger.warning(
+                f"Review job hit temporary database error {exc.orig.args[0]}; "
+                f"retrying ({attempt}/{REVIEW_MAX_DB_RETRIES})"
+            )
+            time.sleep(0.2 * attempt)
 
 
 scheduler.add_job(review, 'interval',
