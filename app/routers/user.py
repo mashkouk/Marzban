@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import List, Optional, Union
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -145,14 +146,18 @@ def remove_user(
     admin: Admin = Depends(Admin.get_current),
 ):
     """Remove a user"""
+    username = dbuser.username
+    user_ref = SimpleNamespace(id=dbuser.id, username=dbuser.username)
+    user_admin = Admin.model_validate(dbuser.admin) if dbuser.admin else None
+
     crud.remove_user(db, dbuser)
-    bg.add_task(xray.operations.remove_user, dbuser=dbuser)
+    bg.add_task(xray.operations.remove_user, dbuser=user_ref)
 
     bg.add_task(
-        report.user_deleted, username=dbuser.username, user_admin=Admin.model_validate(dbuser.admin), by=admin
+        report.user_deleted, username=username, user_admin=user_admin, by=admin
     )
 
-    logger.info(f'User "{dbuser.username}" deleted')
+    logger.info(f'User "{username}" deleted')
     return {"detail": "User successfully deleted"}
 
 
